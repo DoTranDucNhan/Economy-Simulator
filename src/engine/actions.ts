@@ -12,46 +12,55 @@ import {
   TIME,
   UPGRADE_MAP,
 } from '../config/balance';
+import { PROFILE } from '../config/profile';
+import { REGION_NAME } from '../config/region';
 import type {
   ActionResult,
   GameEvent,
+  GameSpeed,
   GameState,
   LatLng,
   MarketListing,
+  NewProfileInput,
   OwnedProperty,
+  ProfilePatch,
   PropertyPOI,
   Rng,
   SkillId,
   TransactionKind,
   UpgradeId,
 } from '../types/game';
-import { REGION_NAME } from '../config/region';
-import { formatMoney, formatPercent } from '../utils/format';
+import { formatPercent, formatUsd, formatVnd } from '../utils/format';
 import { isInServiceArea } from '../utils/geo';
 import { pick, randomInt, uid } from '../utils/random';
 import {
   accruedCashFlow,
   availablePercent,
   bankBuybackPrice,
+  chanceWithin,
   createAiListing,
   createAiOffer,
   createPlayerListing,
-  goldFee,
   isPaperworkPending,
   levelReward,
+  netWorth,
   nextAiBid,
-  offlineWindow,
-  paperworkSeconds,
+  paperworkMs,
   playerBidAmount,
   portfolioCashFlow,
   propertyValue,
   sharePrice,
   skillCost,
-  speedupGoldCost,
+  speedupUsdCost,
   upgradeCost,
+  usdFee,
   vaultCapacity,
   xpForLevel,
 } from './economy';
+import { advanceMacroDay, createMacroState, dayIndexOf, quoteBuyUsd, quoteSellUsd } from './macroEconomy';
+import { ageAt, clampCredit, createMilestone, createProfile, isBirthday } from './profile';
+
+const MINUTE_MS = 60_000;
 
 /* -------------------------------- Helpers -------------------------------- */
 
@@ -66,16 +75,22 @@ const fail = (state: GameState, message: string): ActionResult => ({
 });
 
 const roundPercent = (value: number) => Math.round(value * 10) / 10;
+const millions = (vnd: number) => vnd / 1_000_000;
+const gameNow = (state: GameState) => state.clock.gameTime;
+const cpiOf = (state: GameState) => state.macro.cpi;
 
-export function createInitialState(now: number, position: LatLng = DEFAULT_POSITION): GameState {
+export function createInitialState(realNow: number, input: NewProfileInput, position: LatLng = DEFAULT_POSITION): GameState {
+  const gameTime = TIME.startDate;
   return {
     version: SAVE_VERSION,
-    createdAt: now,
-    lastTick: now,
-    nextOfferAt: now + MARKET.offerMinIntervalSec * 1000,
+    createdAt: realNow,
+    clock: { gameTime, speed: TIME.defaultSpeed, lastRealTick: realNow },
+    macro: createMacroState(),
+    nextOfferAt: gameTime + MARKET.offerMinIntervalMinutes * MINUTE_MS,
+    profile: createProfile(input, gameTime),
     player: {
       cash: START.cash,
-      gold: START.gold,
+      usd: START.usd,
       xp: 0,
       level: START.level,
       vault: 0,
@@ -118,13 +133,25 @@ function setAiOwnership(state: GameState, poi: PropertyPOI, delta: number): Game
   return { ...state, aiOwnership: { ...state.aiOwnership, [poi.id]: next } };
 }
 
-function logTx(state: GameState, kind: TransactionKind, label: string, cash: number, gold = 0): GameState {
-  const entry = { id: uid('tx'), time: Date.now(), kind, label, cash, gold };
+function logTx(state: GameState, kind: TransactionKind, label: string, cash: number, usd = 0): GameState {
+  const entry = { id: uid('tx'), time: gameNow(state), kind, label, cash, usd };
   return { ...state, transactions: [entry, ...state.transactions].slice(0, MARKET.maxTransactions) };
 }
 
-function adjustPlayer(state: GameState, cash: number, gold = 0): GameState {
-  return { ...state, player: { ...state.player, cash: state.player.cash + cash, gold: state.player.gold + gold } };
+function adjustPlayer(state: GameState, cash: number, usd = 0): GameState {
+  return { ...state, player: { ...state.player, cash: state.player.cash + cash, usd: state.player.usd + usd } };
+}
+
+function adjustCredit(state: GameState, delta: number): GameState {
+  return { ...state, profile: { ...state.profile, creditScore: clampCredit(state.profile.creditScore + delta) } };
+}
+
+/** Ghi một cột mốc cuộc đời; `key` đảm bảo cột mốc một-lần không bị ghi trùng. */
+function addMilestone(state: GameState, text: string, key?: string): GameState {
+  if (key && state.profile.milestones.some((item) => item.key === key)) return state;
+  const milestone = createMilestone(state.profile, gameNow(state), text, key);
+  const milestones = [milestone, ...state.profile.milestones].slice(0, PROFILE.maxMilestones);
+  return { ...state, profile: { ...state.profile, milestones } };
 }
 
 function setProperty(state: GameState, owned: OwnedProperty): GameState {
@@ -158,8 +185,9 @@ function addShares(
         invested: existing.invested + cost,
         paperworkEndsAt: Math.max(existing.paperworkEndsAt, paperworkEndsAt),
       }
-    : { poi, ownership: roundPercent(percent), invested: cost, acquiredAt: Date.now(), paperworkEndsAt, upgrades };
-  return setProperty(state, owned);
+    : { poi, ownership: roundPercent(percent), invested: cost, acquiredAt: gameNow(state), paperworkEndsAt, upgrades };
+  const next = setProperty(state, owned);
+  return existing ? next : addMilestone(next, `Sở hữu BĐS đầu tiên: ${poi.name}`, 'first-property');
 }
 
 function grantXp(state: GameState, base: number, events: GameEvent[], transactional = true): GameState {
@@ -175,16 +203,28 @@ function grantXp(state: GameState, base: number, events: GameEvent[], transactio
         xp: next.player.xp - xpForLevel(next.player.level),
         level,
         cash: next.player.cash + reward.cash,
-        gold: next.player.gold + reward.gold,
+        usd: next.player.usd + reward.usd,
       },
     };
-    next = logTx(next, 'levelup', `Lên cấp ${level}`, reward.cash, reward.gold);
+    next = logTx(next, 'levelup', `Lên cấp ${level}`, reward.cash, reward.usd);
+    if (level % 5 === 0) next = addMilestone(next, `Đạt cấp độ ${level}`, `level-${level}`);
     events.push(
-      { type: 'toast', message: `🎉 Lên cấp ${level}! +${formatMoney(reward.cash)} & +${reward.gold} 🪙`, tone: 'gold' },
+      { type: 'toast', message: `Lên cấp ${level}! +${formatVnd(reward.cash, true)} & +${formatUsd(reward.usd, true)}`, tone: 'gold' },
       { type: 'sound', sound: 'levelUp' },
     );
   }
   return next;
+}
+
+/* ------------------------------ Hồ sơ & thời gian ------------------------------ */
+
+export const setSpeed = (state: GameState, speed: GameSpeed): ActionResult =>
+  done({ ...state, clock: { ...state.clock, speed } }, [{ type: 'sound', sound: 'click' }]);
+
+export function updateProfile(state: GameState, patch: ProfilePatch): ActionResult {
+  if (patch.fullName !== undefined && patch.fullName.trim().length < 2) return fail(state, 'Họ tên cần ít nhất 2 ký tự.');
+  const profile = { ...state.profile, ...patch, fullName: (patch.fullName ?? state.profile.fullName).trim() };
+  return done({ ...state, profile }, [{ type: 'toast', message: 'Đã cập nhật hồ sơ.', tone: 'success' }]);
 }
 
 /* ---------------------------- Mua & quản lý BĐS ---------------------------- */
@@ -192,23 +232,24 @@ function grantXp(state: GameState, base: number, events: GameEvent[], transactio
 export function buyShares(state: GameState, rawPoi: PropertyPOI, rawPercent: number, now: number): ActionResult {
   const existing = state.properties[rawPoi.id];
   const poi = resolvePoi(state, existing?.poi ?? rawPoi);
+  const cpi = cpiOf(state);
   const percent = roundPercent(rawPercent);
-  if (percent < ECONOMY.minPurchasePercent) return fail(state, 'Chọn ít nhất 0.1% cổ phần.');
+  if (percent < ECONOMY.minPurchasePercent) return fail(state, 'Chọn ít nhất 0,1% cổ phần.');
   if (percent > availablePercent(poi, existing?.ownership ?? 0)) return fail(state, 'Không còn đủ cổ phần để mua.');
   if (!existing && ownedCount(state) >= maxProperties(state)) {
     return fail(state, `Đã đạt giới hạn ${maxProperties(state)} BĐS. Nâng kỹ năng Chủ đất!`);
   }
-  const cost = Math.round(sharePrice(poi, percent));
-  const gold = goldFee(poi, percent);
-  if (cost > state.player.cash) return fail(state, 'Không đủ tiền mặt.');
-  if (gold > state.player.gold) return fail(state, `Cần ${gold} 🪙 để mua địa danh nổi tiếng.`);
+  const cost = Math.round(sharePrice(poi, percent, cpi));
+  const usd = usdFee(poi, percent);
+  if (cost > state.player.cash) return fail(state, 'Không đủ tiền mặt VNĐ.');
+  if (usd > state.player.usd) return fail(state, `Cần ${formatUsd(usd, true)} để mua địa danh nổi tiếng.`);
 
   const events: GameEvent[] = [];
-  let next = adjustPlayer(state, -cost, -gold);
-  next = addShares(next, poi, percent, cost, now + paperworkSeconds(cost) * 1000);
+  let next = adjustPlayer(state, -cost, -usd);
+  next = addShares(next, poi, percent, cost, now + paperworkMs(cost, cpi));
   next = { ...next, stats: { ...next.stats, totalInvested: next.stats.totalInvested + cost } };
-  next = logTx(next, 'buy', `Mua ${formatPercent(percent)} ${poi.name}`, -cost, -gold);
-  next = grantXp(next, cost * PROGRESSION.xpPerDollarSpent, events);
+  next = logTx(next, 'buy', `Mua ${formatPercent(percent)} ${poi.name}`, -cost, -usd);
+  next = grantXp(next, millions(cost) * PROGRESSION.xpPerMillionSpent, events);
   events.unshift(
     { type: 'toast', message: `Đã mua ${formatPercent(percent)} ${poi.name}. Đang làm giấy tờ...`, tone: 'success' },
     { type: 'sound', sound: 'purchase' },
@@ -219,8 +260,8 @@ export function buyShares(state: GameState, rawPoi: PropertyPOI, rawPercent: num
 export function speedUpPaperwork(state: GameState, propertyId: string, now: number): ActionResult {
   const owned = state.properties[propertyId];
   if (!owned || !isPaperworkPending(owned, now)) return done(state);
-  const cost = speedupGoldCost((owned.paperworkEndsAt - now) / 1000);
-  if (cost > state.player.gold) return fail(state, `Cần ${cost} 🪙 để hoàn tất ngay.`);
+  const cost = speedupUsdCost(owned.paperworkEndsAt - now);
+  if (cost > state.player.usd) return fail(state, `Cần ${formatUsd(cost, true)} để hoàn tất ngay.`);
   let next = adjustPlayer(state, 0, -cost);
   next = setProperty(next, { ...owned, paperworkEndsAt: now });
   next = logTx(next, 'paperwork', `Hoàn tất giấy tờ ${owned.poi.name}`, 0, -cost);
@@ -234,7 +275,7 @@ export function buyUpgrade(state: GameState, propertyId: string, upgradeId: Upgr
   const owned = state.properties[propertyId];
   if (!owned) return fail(state, 'Không tìm thấy bất động sản.');
   if (owned.upgrades.includes(upgradeId)) return fail(state, 'Đã lắp đặt nâng cấp này.');
-  const cost = upgradeCost(owned, upgradeId);
+  const cost = upgradeCost(owned, upgradeId, cpiOf(state));
   if (cost > state.player.cash) return fail(state, 'Không đủ tiền mặt để nâng cấp.');
   const events: GameEvent[] = [];
   const name = UPGRADE_MAP[upgradeId].name;
@@ -242,7 +283,7 @@ export function buyUpgrade(state: GameState, propertyId: string, upgradeId: Upgr
   next = setProperty(next, { ...owned, upgrades: [...owned.upgrades, upgradeId], invested: owned.invested + cost });
   next = { ...next, stats: { ...next.stats, totalUpgrades: next.stats.totalUpgrades + cost } };
   next = logTx(next, 'upgrade', `${name} – ${owned.poi.name}`, -cost);
-  next = grantXp(next, cost * PROGRESSION.xpPerDollarSpent, events);
+  next = grantXp(next, millions(cost) * PROGRESSION.xpPerMillionSpent, events);
   events.unshift({ type: 'toast', message: `Đã lắp ${name}!`, tone: 'success' }, { type: 'sound', sound: 'purchase' });
   return done(next, events);
 }
@@ -253,14 +294,15 @@ export function sellToBank(state: GameState, propertyId: string, rawPercent: num
   if (isPaperworkPending(owned, now)) return fail(state, 'Đang làm giấy tờ, chưa thể bán.');
   const percent = Math.min(owned.ownership, roundPercent(rawPercent));
   if (percent < 0.1) return fail(state, 'Chọn số % muốn bán.');
-  const price = bankBuybackPrice(owned, percent);
+  const price = bankBuybackPrice(owned, percent, cpiOf(state));
   const events: GameEvent[] = [];
   let next = removeShares(adjustPlayer(state, price), propertyId, percent);
+  next = adjustCredit(next, -5);
   next = { ...next, stats: { ...next.stats, totalSales: next.stats.totalSales + price } };
   next = logTx(next, 'sell', `Bán ${formatPercent(percent)} ${owned.poi.name} cho Ngân hàng`, price);
-  next = grantXp(next, price * PROGRESSION.xpPerDollarSpent * 0.5, events);
+  next = grantXp(next, millions(price) * PROGRESSION.xpPerMillionSpent * 0.5, events);
   events.unshift(
-    { type: 'toast', message: `Ngân hàng đã mua lại với giá ${formatMoney(price)}`, tone: 'success' },
+    { type: 'toast', message: `Ngân hàng đã mua lại với giá ${formatVnd(price, true)}`, tone: 'success' },
     { type: 'sound', sound: 'coin' },
   );
   return done(next, events);
@@ -283,7 +325,7 @@ export function listForAuction(
   const percent = Math.min(owned.ownership, roundPercent(rawPercent));
   if (percent < 0.1) return fail(state, 'Chọn số % muốn đấu giá.');
   if (reservePrice <= 0) return fail(state, 'Giá sàn không hợp lệ.');
-  const listing = createPlayerListing(owned, percent, Math.round(reservePrice), rng, now);
+  const listing = createPlayerListing(owned, percent, Math.round(reservePrice), rng, now, cpiOf(state));
   let next = removeShares(state, propertyId, percent);
   next = { ...next, listings: [...next.listings, listing] };
   next = logTx(next, 'auction', `Mở đấu giá ${formatPercent(percent)} ${owned.poi.name}`, 0);
@@ -304,7 +346,7 @@ export function placeBid(state: GameState, listingId: string, now: number): Acti
     return fail(state, 'Danh mục đã đầy. Nâng kỹ năng Chủ đất để tham gia.');
   }
   const amount = playerBidAmount(listing);
-  if (amount > state.player.cash) return fail(state, `Cần ${formatMoney(amount)} để trả giá.`);
+  if (amount > state.player.cash) return fail(state, `Cần ${formatVnd(amount, true)} để trả giá.`);
   const updated: MarketListing = {
     ...listing,
     currentBid: amount,
@@ -312,14 +354,14 @@ export function placeBid(state: GameState, listingId: string, now: number): Acti
     leaderName: 'Bạn',
     playerEscrow: amount,
     bidCount: listing.bidCount + 1,
-    endsAt: Math.max(listing.endsAt, now + MARKET.antiSnipeSec * 1000),
+    endsAt: Math.max(listing.endsAt, now + MARKET.antiSnipeMinutes * MINUTE_MS),
   };
   const next = adjustPlayer(
     { ...state, listings: state.listings.map((item) => (item.id === listingId ? updated : item)) },
     -amount,
   );
   return done(next, [
-    { type: 'toast', message: `Đã trả ${formatMoney(amount)} (ký quỹ). Bạn đang dẫn đầu!`, tone: 'info' },
+    { type: 'toast', message: `Đã trả ${formatVnd(amount, true)} (ký quỹ). Bạn đang dẫn đầu!`, tone: 'info' },
     { type: 'sound', sound: 'auction' },
   ]);
 }
@@ -334,14 +376,16 @@ export function acceptOffer(state: GameState, offerId: string, now: number): Act
   const events: GameEvent[] = [];
   let next = removeShares(adjustPlayer(withoutOffer, offer.price), owned.poi.id, offer.sharePercent);
   next = setAiOwnership(next, owned.poi, offer.sharePercent);
+  next = adjustCredit(next, 3);
   next = {
     ...next,
     stats: { ...next.stats, totalSales: next.stats.totalSales + offer.price, offersAccepted: next.stats.offersAccepted + 1 },
   };
   next = logTx(next, 'offer', `Bán ${formatPercent(offer.sharePercent)} ${offer.poiName} cho ${offer.buyerName}`, offer.price);
-  next = grantXp(next, offer.price * PROGRESSION.xpPerDollarSpent, events);
+  next = addMilestone(next, `Chốt thương vụ đầu tiên với ${offer.buyerName}`, 'first-offer');
+  next = grantXp(next, millions(offer.price) * PROGRESSION.xpPerMillionSpent, events);
   events.unshift(
-    { type: 'toast', message: `Chốt deal ${formatMoney(offer.price)} với ${offer.buyerName}!`, tone: 'success' },
+    { type: 'toast', message: `Chốt deal ${formatVnd(offer.price, true)} với ${offer.buyerName}!`, tone: 'success' },
     { type: 'sound', sound: 'coin' },
   );
   return done(next, events);
@@ -350,6 +394,34 @@ export function acceptOffer(state: GameState, offerId: string, now: number): Act
 export const rejectOffer = (state: GameState, offerId: string): ActionResult =>
   done({ ...state, offers: state.offers.filter((item) => item.id !== offerId) }, [{ type: 'sound', sound: 'click' }]);
 
+/* -------------------------------- Ngoại tệ -------------------------------- */
+
+export function buyUsd(state: GameState, vndAmount: number): ActionResult {
+  const vnd = Math.floor(vndAmount);
+  if (vnd <= 0) return fail(state, 'Nhập số VNĐ muốn đổi.');
+  if (vnd > state.player.cash) return fail(state, 'Không đủ tiền mặt VNĐ.');
+  const usd = Math.floor(quoteBuyUsd(vnd, state.macro.usdRate) * 100) / 100;
+  let next = adjustPlayer(state, -vnd, usd);
+  next = logTx(next, 'exchange', `Mua USD tỉ giá ${formatVnd(state.macro.usdRate)}`, -vnd, usd);
+  return done(next, [
+    { type: 'toast', message: `Đã mua ${formatUsd(usd, true)}`, tone: 'gold' },
+    { type: 'sound', sound: 'coin' },
+  ]);
+}
+
+export function sellUsd(state: GameState, usdAmount: number): ActionResult {
+  const usd = Math.floor(usdAmount * 100) / 100;
+  if (usd <= 0) return fail(state, 'Nhập số USD muốn bán.');
+  if (usd > state.player.usd + 1e-9) return fail(state, 'Không đủ USD.');
+  const vnd = Math.floor(quoteSellUsd(usd, state.macro.usdRate));
+  let next = adjustPlayer(state, vnd, -usd);
+  next = logTx(next, 'exchange', `Bán USD tỉ giá ${formatVnd(state.macro.usdRate)}`, vnd, -usd);
+  return done(next, [
+    { type: 'toast', message: `Đã bán ${formatUsd(usd, true)} nhận ${formatVnd(vnd, true)}`, tone: 'success' },
+    { type: 'sound', sound: 'coin' },
+  ]);
+}
+
 /* --------------------------- Kỹ năng, két, di chuyển --------------------------- */
 
 export function upgradeSkill(state: GameState, skillId: SkillId): ActionResult {
@@ -357,13 +429,14 @@ export function upgradeSkill(state: GameState, skillId: SkillId): ActionResult {
   const level = state.player.skills[skillId];
   if (!skill || level >= skill.maxLevel) return fail(state, 'Kỹ năng đã đạt cấp tối đa.');
   const cost = skillCost(skill, level);
-  if (cost > state.player.gold) return fail(state, `Cần ${cost} 🪙 để nâng cấp.`);
+  if (cost > state.player.usd) return fail(state, `Cần ${formatUsd(cost, true)} để nâng cấp.`);
   const events: GameEvent[] = [];
   let next: GameState = {
     ...state,
-    player: { ...state.player, gold: state.player.gold - cost, skills: { ...state.player.skills, [skillId]: level + 1 } },
+    player: { ...state.player, usd: state.player.usd - cost, skills: { ...state.player.skills, [skillId]: level + 1 } },
   };
   next = logTx(next, 'skill', `${skill.name} lên Lv.${level + 1}`, 0, -cost);
+  if (level + 1 === skill.maxLevel) next = addMilestone(next, `Thành thạo tối đa kỹ năng ${skill.name}`, `skill-max-${skillId}`);
   next = grantXp(next, PROGRESSION.xpPerSkillLevel * level, events, false);
   events.unshift(
     { type: 'toast', message: `${skill.name} đạt Lv.${level + 1}!`, tone: 'gold' },
@@ -378,57 +451,54 @@ export function collectVault(state: GameState): ActionResult {
   const events: GameEvent[] = [];
   let next: GameState = { ...state, player: { ...state.player, cash: state.player.cash + amount, vault: state.player.vault - amount } };
   next = logTx(next, 'rent', 'Thu tiền thuê từ két', amount);
-  next = grantXp(next, amount * PROGRESSION.xpPerDollarCollected, events);
-  events.unshift({ type: 'toast', message: `+${formatMoney(amount)} tiền thuê`, tone: 'success' }, { type: 'sound', sound: 'coin' });
+  next = grantXp(next, millions(amount) * PROGRESSION.xpPerMillionCollected, events);
+  events.unshift({ type: 'toast', message: `+${formatVnd(amount, true)} tiền thuê`, tone: 'success' }, { type: 'sound', sound: 'coin' });
   return done(next, events);
 }
 
 export function moveStation(state: GameState, position: LatLng, cost: number): ActionResult {
   if (!isInServiceArea(position)) return fail(state, `Game chỉ hoạt động trong ${REGION_NAME}.`);
-  if (cost > state.player.cash) return fail(state, `Cần ${formatMoney(cost)} để di chuyển xa như vậy.`);
+  if (cost > state.player.cash) return fail(state, `Cần ${formatVnd(cost, true)} để di chuyển xa như vậy.`);
   let next: GameState = { ...state, player: { ...state.player, cash: state.player.cash - cost, position } };
   if (cost > 0) next = logTx(next, 'move', 'Di chuyển trạm quản lý', -cost);
   return done(next, [
-    { type: 'toast', message: cost > 0 ? `Đã di chuyển (phí ${formatMoney(cost)})` : 'Đã di chuyển trạm quản lý', tone: 'info' },
+    { type: 'toast', message: cost > 0 ? `Đã di chuyển (phí ${formatVnd(cost, true)})` : 'Đã di chuyển trạm quản lý', tone: 'info' },
     { type: 'sound', sound: 'click' },
   ]);
 }
 
 /* ---------------------------------- Tick ---------------------------------- */
 
-function accrueIncome(state: GameState, now: number, events: GameEvent[]): GameState {
-  const { player, properties, lastTick } = state;
-  const gapSec = (now - lastTick) / 1000;
+function applyOfflineIncome(state: GameState, from: number, to: number, realSeconds: number, events: GameEvent[]): GameState {
+  const flow = accruedCashFlow(state.properties, state.player.skills, from, to, cpiOf(state));
+  if (flow.net <= 0) return state;
+  let next: GameState = {
+    ...state,
+    player: { ...state.player, cash: state.player.cash + flow.net },
+    stats: {
+      ...state.stats,
+      totalRent: state.stats.totalRent + flow.rent,
+      totalMaintenance: state.stats.totalMaintenance + flow.maintenance,
+    },
+  };
+  next = logTx(next, 'rent', 'Thu nhập khi vắng mặt', flow.net);
+  events.push({ type: 'offline', report: { realSeconds, gameMs: to - from, ...flow } }, { type: 'sound', sound: 'coin' });
+  return next;
+}
 
-  if (gapSec > TIME.offlineThresholdSec) {
-    const window = offlineWindow(lastTick, now);
-    const flow = accruedCashFlow(properties, player.skills, window.from, now);
-    if (flow.net <= 0) return state;
-    let next: GameState = {
-      ...state,
-      player: { ...player, cash: player.cash + flow.net },
-      stats: {
-        ...state.stats,
-        totalRent: state.stats.totalRent + flow.rent,
-        totalMaintenance: state.stats.totalMaintenance + flow.maintenance,
-      },
-    };
-    next = logTx(next, 'rent', 'Thu nhập khi vắng mặt', flow.net);
-    events.push({ type: 'offline', report: { seconds: window.seconds, ...flow } }, { type: 'sound', sound: 'coin' });
-    return next;
-  }
-
+function accrueVault(state: GameState, from: number, to: number, events: GameEvent[]): GameState {
+  const { player, properties } = state;
+  const cpi = cpiOf(state);
   for (const owned of Object.values(properties)) {
-    if (owned.paperworkEndsAt > lastTick && owned.paperworkEndsAt <= now) {
+    if (owned.paperworkEndsAt > from && owned.paperworkEndsAt <= to) {
       events.push(
-        { type: 'toast', message: `✅ Hoàn tất giấy tờ: ${owned.poi.name} bắt đầu thu tiền thuê`, tone: 'success' },
+        { type: 'toast', message: `Hoàn tất giấy tờ: ${owned.poi.name} bắt đầu thu tiền thuê`, tone: 'success' },
         { type: 'sound', sound: 'notify' },
       );
     }
   }
-
-  const flow = accruedCashFlow(properties, player.skills, lastTick, now);
-  const capacity = vaultCapacity(portfolioCashFlow(properties, player.skills, now).net, player.skills.tycoon);
+  const flow = accruedCashFlow(properties, player.skills, from, to, cpi);
+  const capacity = vaultCapacity(portfolioCashFlow(properties, player.skills, to, cpi).net, player.skills.tycoon);
   const added = Math.min(Math.max(0, flow.net), Math.max(0, capacity - player.vault));
   if (added <= 0) return state;
   const ratio = added / flow.net;
@@ -443,8 +513,41 @@ function accrueIncome(state: GameState, now: number, events: GameEvent[]): GameS
   };
 }
 
+/** Sự kiện mỗi khi sang ngày mới: kinh tế vĩ mô, sinh nhật, điểm tín dụng, cột mốc tài sản. */
+function runDailyEvents(state: GameState, to: number, rng: Rng, events: GameEvent[]): GameState {
+  let next = state;
+  const targetDay = dayIndexOf(to);
+  while (next.macro.dayIndex < targetDay) {
+    const macro = advanceMacroDay(next.macro, rng);
+    const dayTime = macro.dayIndex * 86_400_000;
+    next = { ...next, macro };
+
+    if (isBirthday(next.profile.birthDate, dayTime)) {
+      const age = ageAt(next.profile.birthDate, dayTime);
+      const reward = PROFILE.birthdayRewardUsd;
+      next = adjustPlayer({ ...next, profile: { ...next.profile, age } }, 0, reward);
+      next = logTx(next, 'birthday', `Quà sinh nhật tuổi ${age}`, 0, reward);
+      next = addMilestone(next, `Đón sinh nhật tuổi ${age}`);
+      events.push(
+        { type: 'toast', message: `Chúc mừng sinh nhật tuổi ${age}! Quà tặng ${formatUsd(reward, true)}`, tone: 'gold' },
+        { type: 'sound', sound: 'levelUp' },
+      );
+    }
+
+    const daily = portfolioCashFlow(next.properties, next.player.skills, to, next.macro.cpi).net;
+    if (daily > 0) next = adjustCredit(next, 1);
+
+    const worth = netWorth(next);
+    for (const threshold of PROFILE.netWorthMilestones) {
+      if (worth >= threshold) next = addMilestone(next, `Tài sản ròng vượt ${formatVnd(threshold, true)}`, `worth-${threshold}`);
+    }
+  }
+  return next;
+}
+
 function resolveListing(state: GameState, listing: MarketListing, now: number, events: GameEvent[]): GameState {
   const { poi, sharePercent, currentBid } = listing;
+  const cpi = cpiOf(state);
   let next = state;
 
   if (!listing.isPlayerListing) {
@@ -454,18 +557,20 @@ function resolveListing(state: GameState, listing: MarketListing, now: number, e
       events.push({ type: 'toast', message: `Danh mục đầy – hoàn tiền phiên ${poi.name}.`, tone: 'error' });
       return next;
     }
-    next = addShares(next, resolvePoi(next, poi), sharePercent, currentBid, now + paperworkSeconds(currentBid) * 1000);
+    next = addShares(next, resolvePoi(next, poi), sharePercent, currentBid, now + paperworkMs(currentBid, cpi));
     next = setAiOwnership(next, poi, -sharePercent);
+    next = adjustCredit(next, 2);
     next = {
       ...next,
       stats: { ...next.stats, totalInvested: next.stats.totalInvested + currentBid, auctionsWon: next.stats.auctionsWon + 1 },
     };
     next = logTx(next, 'auction', `Thắng đấu giá ${formatPercent(sharePercent)} ${poi.name}`, -currentBid);
+    next = addMilestone(next, `Thắng phiên đấu giá đầu tiên: ${poi.name}`, 'first-auction');
     events.push(
-      { type: 'toast', message: `🏆 Thắng đấu giá ${poi.name}!`, tone: 'gold' },
+      { type: 'toast', message: `Thắng đấu giá ${poi.name}!`, tone: 'gold' },
       { type: 'sound', sound: 'levelUp' },
     );
-    return grantXp(next, currentBid * PROGRESSION.xpPerDollarSpent, events);
+    return grantXp(next, millions(currentBid) * PROGRESSION.xpPerMillionSpent, events);
   }
 
   if (listing.leader === 'ai' && currentBid >= listing.reservePrice) {
@@ -474,28 +579,34 @@ function resolveListing(state: GameState, listing: MarketListing, now: number, e
     next = { ...next, stats: { ...next.stats, totalSales: next.stats.totalSales + currentBid } };
     next = logTx(next, 'auction', `Bán đấu giá ${formatPercent(sharePercent)} ${poi.name} cho ${listing.leaderName}`, currentBid);
     events.push(
-      { type: 'toast', message: `🔨 Đã bán ${poi.name} giá ${formatMoney(currentBid)}!`, tone: 'success' },
+      { type: 'toast', message: `Đã bán ${poi.name} giá ${formatVnd(currentBid, true)}!`, tone: 'success' },
       { type: 'sound', sound: 'coin' },
     );
-    return grantXp(next, currentBid * PROGRESSION.xpPerDollarSpent, events);
+    return grantXp(next, millions(currentBid) * PROGRESSION.xpPerMillionSpent, events);
   }
 
-  const returnedValue = (propertyValue(poi, listing.upgrades) * sharePercent) / 100;
+  const returnedValue = (propertyValue(poi, listing.upgrades, cpi) * sharePercent) / 100;
   next = addShares(next, resolvePoi(next, poi), sharePercent, returnedValue, now, listing.upgrades);
   events.push({ type: 'toast', message: `Phiên ${poi.name} không đạt giá sàn – cổ phần đã trả lại.`, tone: 'info' });
   return next;
 }
 
-function runAiBidding(listing: MarketListing, now: number, rng: Rng, events: GameEvent[]): { listing: MarketListing; refund: number } {
-  const counterChance = listing.isPlayerListing ? MARKET.aiCounterChancePlayerListing : MARKET.aiCounterChanceAiListing;
-  const chance = listing.leader === 'ai' ? counterChance : MARKET.aiBidChancePerSec;
-  if (rng() > chance) return { listing, refund: 0 };
+function runAiBidding(
+  listing: MarketListing,
+  now: number,
+  minutes: number,
+  rng: Rng,
+  events: GameEvent[],
+): { listing: MarketListing; refund: number } {
+  const counter = listing.isPlayerListing ? MARKET.aiCounterChancePlayerListing : MARKET.aiCounterChanceAiListing;
+  const perMinute = listing.leader === 'ai' ? counter : MARKET.aiBidChancePerMinute;
+  if (rng() > chanceWithin(perMinute, minutes)) return { listing, refund: 0 };
   const bid = nextAiBid(listing, rng);
   if (bid === null) return { listing, refund: 0 };
   const refund = listing.leader === 'player' ? listing.playerEscrow : 0;
   if (refund > 0) {
     events.push(
-      { type: 'toast', message: `⚠️ Bị trả giá cao hơn tại ${listing.poi.name} – đã hoàn ký quỹ.`, tone: 'error' },
+      { type: 'toast', message: `Bị trả giá cao hơn tại ${listing.poi.name} – đã hoàn ký quỹ.`, tone: 'error' },
       { type: 'sound', sound: 'notify' },
     );
   }
@@ -508,12 +619,12 @@ function runAiBidding(listing: MarketListing, now: number, rng: Rng, events: Gam
       leaderName: pick(rng, AI_INVESTORS.filter((name) => name !== listing.sellerName)),
       playerEscrow: 0,
       bidCount: listing.bidCount + 1,
-      endsAt: Math.max(listing.endsAt, now + MARKET.antiSnipeSec * 1000),
+      endsAt: Math.max(listing.endsAt, now + MARKET.antiSnipeMinutes * MINUTE_MS),
     },
   };
 }
 
-function updateMarket(state: GameState, now: number, pois: PropertyPOI[], rng: Rng, events: GameEvent[]): GameState {
+function updateMarket(state: GameState, now: number, minutes: number, pois: PropertyPOI[], rng: Rng, events: GameEvent[]): GameState {
   let next: GameState = { ...state, listings: [] };
   const active: MarketListing[] = [];
   let refunds = 0;
@@ -523,19 +634,20 @@ function updateMarket(state: GameState, now: number, pois: PropertyPOI[], rng: R
       next = resolveListing(next, listing, now, events);
       continue;
     }
-    const result = runAiBidding(listing, now, rng, events);
+    const result = runAiBidding(listing, now, minutes, rng, events);
     refunds += result.refund;
     active.push(result.listing);
   }
-  next = adjustPlayer({ ...next, listings: active }, refunds);
+  next = adjustPlayer({ ...next, listings: [...next.listings, ...active] }, refunds);
 
   const aiListings = active.filter((listing) => !listing.isPlayerListing).length;
-  const shouldSpawn = aiListings < MARKET.minListings || (aiListings < MARKET.maxListings && rng() < 0.02);
+  const shouldSpawn =
+    aiListings < MARKET.minListings || (aiListings < MARKET.maxListings && rng() < chanceWithin(MARKET.spawnChancePerMinute, minutes));
   if (!shouldSpawn) return next;
-  const listed = new Set(active.map((listing) => listing.poi.id));
+  const listed = new Set(next.listings.map((listing) => listing.poi.id));
   const candidates = pois.map((poi) => resolvePoi(next, poi)).filter((poi) => poi.aiOwnedPercent >= 2 && !listed.has(poi.id));
   if (candidates.length === 0) return next;
-  const created = createAiListing(candidates[Math.floor(rng() * candidates.length)], rng, now);
+  const created = createAiListing(candidates[Math.floor(rng() * candidates.length)], rng, now, cpiOf(next));
   return created ? { ...next, listings: [...next.listings, created] } : next;
 }
 
@@ -543,25 +655,45 @@ function updateOffers(state: GameState, now: number, rng: Rng, events: GameEvent
   const offers = state.offers.filter((offer) => offer.expiresAt > now && state.properties[offer.propertyId]);
   let next: GameState = offers.length === state.offers.length ? state : { ...state, offers };
   if (now < next.nextOfferAt) return next;
-  const nextOfferAt = now + randomInt(rng, MARKET.offerMinIntervalSec, MARKET.offerMaxIntervalSec) * 1000;
+  const nextOfferAt = now + randomInt(rng, MARKET.offerMinIntervalMinutes, MARKET.offerMaxIntervalMinutes) * MINUTE_MS;
   const eligible = Object.values(next.properties).filter(
     (owned) => !isPaperworkPending(owned, now) && !next.offers.some((offer) => offer.propertyId === owned.poi.id),
   );
   if (eligible.length === 0 || next.offers.length >= MARKET.maxOffers) return { ...next, nextOfferAt };
-  const offer = createAiOffer(eligible[Math.floor(rng() * eligible.length)], rng, now);
+  const offer = createAiOffer(eligible[Math.floor(rng() * eligible.length)], rng, now, cpiOf(next));
   events.push(
-    { type: 'toast', message: `📩 ${offer.buyerName} muốn mua ${offer.poiName} giá ${formatMoney(offer.price)}`, tone: 'gold' },
+    { type: 'toast', message: `${offer.buyerName} muốn mua ${offer.poiName} giá ${formatVnd(offer.price, true)}`, tone: 'gold' },
     { type: 'sound', sound: 'notify' },
   );
   next = { ...next, nextOfferAt, offers: [...next.offers, offer] };
   return next;
 }
 
-export function tick(state: GameState, now: number, pois: PropertyPOI[], rng: Rng): ActionResult {
+/**
+ * Một nhịp đồng hồ thực:
+ * - Online: giờ game tiến = thời gian thực × 240 × tốc độ (pause = 0).
+ * - Vắng mặt (> 2 phút thực): giờ game tiến ở tốc độ 1x, tối đa 12 giờ game, thu nhập cộng thẳng tiền mặt.
+ */
+export function tick(state: GameState, realNow: number, pois: PropertyPOI[], rng: Rng): ActionResult {
   const events: GameEvent[] = [];
-  let next = accrueIncome(state, now, events);
-  next = { ...next, lastTick: now };
-  next = updateMarket(next, now, pois, rng, events);
-  next = updateOffers(next, now, rng, events);
+  const { clock } = state;
+  const realDelta = Math.max(0, realNow - clock.lastRealTick);
+  const offline = realDelta / 1000 > TIME.offlineThresholdRealSec;
+  const gameDelta =
+    clock.speed === 0
+      ? 0
+      : offline
+        ? Math.min(realDelta * TIME.gameMsPerRealMs, TIME.offlineCapGameMs)
+        : realDelta * TIME.gameMsPerRealMs * clock.speed;
+  let next: GameState = { ...state, clock: { ...clock, lastRealTick: realNow } };
+  if (gameDelta <= 0) return done(next, events);
+
+  const from = clock.gameTime;
+  const to = from + gameDelta;
+  next = offline ? applyOfflineIncome(next, from, to, realDelta / 1000, events) : accrueVault(next, from, to, events);
+  next = { ...next, clock: { ...next.clock, gameTime: to } };
+  next = runDailyEvents(next, to, rng, events);
+  next = updateMarket(next, to, gameDelta / MINUTE_MS, pois, rng, events);
+  next = updateOffers(next, to, rng, events);
   return done(next, events);
 }

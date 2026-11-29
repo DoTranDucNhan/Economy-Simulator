@@ -23,6 +23,10 @@ export type PoiProvider = 'google' | 'osm';
 export type MapStyle = 'roadmap' | 'satellite';
 export type ToastTone = 'success' | 'error' | 'info' | 'gold';
 export type SoundId = 'coin' | 'purchase' | 'auction' | 'levelUp' | 'error' | 'click' | 'notify';
+export type GameSpeed = 0 | 1 | 2 | 4 | 6 | 8;
+export type Gender = 'male' | 'female' | 'other';
+export type MaritalStatus = 'single' | 'married' | 'divorced' | 'widowed';
+export type Education = 'highschool' | 'college' | 'bachelor' | 'master' | 'mba' | 'doctor';
 
 export interface LatLng {
   lat: number;
@@ -35,7 +39,7 @@ export interface PropertyPOI extends LatLng {
   category: PoiCategory;
   address: string;
   source: PoiSource;
-  /** Giá trị 100% bất động sản (USD). */
+  /** Giá trị 100% (VNĐ) ở CPI = 1. Giá thị trường = baseValue × CPI. */
   baseValue: number;
   /** Lượt khách dự kiến mỗi ngày. */
   footTraffic: number;
@@ -47,7 +51,9 @@ export interface OwnedProperty {
   poi: PropertyPOI;
   /** Phần trăm sở hữu của người chơi (0 - 100). */
   ownership: number;
+  /** Tổng vốn đã bỏ ra (VNĐ danh nghĩa). */
   invested: number;
+  /** Mốc thời gian trong game. */
   acquiredAt: number;
   paperworkEndsAt: number;
   upgrades: UpgradeId[];
@@ -72,6 +78,7 @@ export interface MarketListing {
   /** Mức giá tối đa AI sẵn sàng trả (ẩn với người chơi). */
   aiCeiling: number;
   bidCount: number;
+  /** Mốc kết thúc theo giờ game. */
   endsAt: number;
 }
 
@@ -91,6 +98,7 @@ export interface Skill {
   name: string;
   description: string;
   maxLevel: number;
+  /** Giá nâng cấp (USD) ở cấp 1. */
   baseCost: number;
   costGrowth: number;
 }
@@ -114,26 +122,85 @@ export type TransactionKind =
   | 'offer'
   | 'paperwork'
   | 'levelup'
+  | 'exchange'
+  | 'birthday'
   | 'system';
 
 export interface Transaction {
   id: string;
+  /** Mốc thời gian trong game. */
   time: number;
   kind: TransactionKind;
   label: string;
+  /** Biến động VNĐ. */
   cash: number;
-  gold: number;
+  /** Biến động USD. */
+  usd: number;
 }
 
+export interface Milestone {
+  id: string;
+  /** Khoá chống ghi trùng cột mốc một lần duy nhất. */
+  key?: string;
+  time: number;
+  age: number;
+  text: string;
+}
+
+export interface PlayerProfile {
+  fullName: string;
+  /** `preset:<n>` hoặc data URL ảnh 128×128. */
+  avatar: string;
+  /** YYYY-MM-DD */
+  birthDate: string;
+  age: number;
+  gender: Gender;
+  hometown: string;
+  education: Education;
+  maritalStatus: MaritalStatus;
+  creditScore: number;
+  milestones: Milestone[];
+}
+
+export type NewProfileInput = Pick<
+  PlayerProfile,
+  'fullName' | 'avatar' | 'birthDate' | 'gender' | 'hometown' | 'education' | 'maritalStatus'
+>;
+
+export type ProfilePatch = Partial<Pick<PlayerProfile, 'fullName' | 'avatar' | 'hometown' | 'education' | 'maritalStatus'>>;
+
 export interface PlayerState {
+  /** Tiền mặt VNĐ. */
   cash: number;
-  gold: number;
+  /** Đô la Mỹ. */
+  usd: number;
   xp: number;
   level: number;
-  /** Két tiền thuê đang tích luỹ, chờ thu. */
+  /** Két tiền thuê VNĐ đang tích luỹ, chờ thu. */
   vault: number;
   skills: Record<SkillId, number>;
   position: LatLng;
+}
+
+export interface GameClock {
+  /** Thời điểm trong game (ms, đọc bằng getter UTC như giờ địa phương). */
+  gameTime: number;
+  speed: GameSpeed;
+  /** Thời điểm thực của tick gần nhất. */
+  lastRealTick: number;
+}
+
+export interface MacroState {
+  cpi: number;
+  /** Lạm phát năm hiện tại (0.03 = 3%). */
+  inflationRate: number;
+  cyclePhase: number;
+  /** Số VNĐ cho 1 USD. */
+  usdRate: number;
+  /** Tỉ giá 7 ngày gần nhất + hôm nay. */
+  rateHistory: number[];
+  /** Chỉ số ngày game đã xử lý biến động vĩ mô. */
+  dayIndex: number;
 }
 
 export interface GameStats {
@@ -153,7 +220,8 @@ export interface GameSettings {
 }
 
 export interface OfflineReport {
-  seconds: number;
+  realSeconds: number;
+  gameMs: number;
   rent: number;
   maintenance: number;
   net: number;
@@ -162,8 +230,10 @@ export interface OfflineReport {
 export interface GameState {
   version: number;
   createdAt: number;
-  lastTick: number;
+  clock: GameClock;
+  macro: MacroState;
   nextOfferAt: number;
+  profile: PlayerProfile;
   player: PlayerState;
   properties: Record<string, OwnedProperty>;
   /** Tỷ lệ % AI đang nắm giữ đã thay đổi so với định giá gốc (theo POI id). */

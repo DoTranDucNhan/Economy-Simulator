@@ -1,16 +1,19 @@
 import L from 'leaflet';
 import { useEffect, useMemo, useState } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { Circle, MapContainer, Marker, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import { REGION_BOUNDS, REGION_MIN_ZOOM, REGION_POLYGONS } from '../../config/region';
 import { MAP_TILES, mapConfig, metersToPixels, radarViewPadding } from '../../services/mapService';
 import type { LatLng, MapStyle } from '../../types/game';
-import { PIN_STYLES, pinGlyph, type MapPin } from './pins';
+import { MapPinSvg } from '../icons/GameSvgs';
+import { isOwnedStatus, pinTier, type MapPin } from './pins';
 
 interface LeafletMapProps {
   center: LatLng;
   radius: number;
   pins: MapPin[];
   selectedId: string | null;
+  hoveredId: string | null;
   mapStyle: MapStyle;
   onSelect: (pin: MapPin) => void;
   onMapClick: (position: LatLng) => void;
@@ -36,16 +39,23 @@ const stationIcon = L.divIcon({ className: '', html: '<div class="station-pin"><
 
 const iconCache = new Map<string, L.DivIcon>();
 
-function pinIcon(pin: MapPin, selected: boolean): L.DivIcon {
-  const glyph = pinGlyph(pin.poi, pin.status);
-  const key = `${pin.status}-${glyph}-${selected}`;
+const PIN_SIZE = 30;
+const PIN_HEIGHT = PIN_SIZE * 1.2;
+
+/** Ghim SVG 4 cấp (MapPinSvg) render sẵn thành HTML cho L.divIcon, cache theo tổ hợp trạng thái. */
+function pinIcon(pin: MapPin, highlight: 'selected' | 'hover' | null): L.DivIcon {
+  const tier = pinTier(pin.poi);
+  const owned = isOwnedStatus(pin.status);
+  const key = `${tier}-${pin.status}-${highlight}`;
   const cached = iconCache.get(key);
   if (cached) return cached;
+  const classes = ['map-pin', `is-${pin.status}`, highlight ? `is-${highlight}` : ''].join(' ');
+  const svg = renderToStaticMarkup(<MapPinSvg tier={tier} owned={owned} size={PIN_SIZE} />);
   const icon = L.divIcon({
     className: '',
-    html: `<div class="poi-pin${selected ? ' is-selected' : ''}" style="background:${PIN_STYLES[pin.status].color}">${glyph}</div>`,
-    iconSize: [26, 26],
-    iconAnchor: [13, 13],
+    html: `<div class="${classes}">${svg}</div>`,
+    iconSize: [PIN_SIZE, PIN_HEIGHT],
+    iconAnchor: [PIN_SIZE / 2, PIN_HEIGHT * (40 / 44)],
   });
   iconCache.set(key, icon);
   return icon;
@@ -88,7 +98,7 @@ function RadarSweep({ center, radius }: { center: LatLng; radius: number }) {
   return <Marker position={[center.lat, center.lng]} icon={icon} interactive={false} zIndexOffset={-1000} />;
 }
 
-export function LeafletMap({ center, radius, pins, selectedId, mapStyle, onSelect, onMapClick }: LeafletMapProps) {
+export function LeafletMap({ center, radius, pins, selectedId, hoveredId, mapStyle, onSelect, onMapClick }: LeafletMapProps) {
   return (
     <MapContainer
       center={[center.lat, center.lng]}
@@ -126,8 +136,8 @@ export function LeafletMap({ center, radius, pins, selectedId, mapStyle, onSelec
         <Marker
           key={pin.poi.id}
           position={[pin.poi.lat, pin.poi.lng]}
-          icon={pinIcon(pin, pin.poi.id === selectedId)}
-          zIndexOffset={pin.poi.id === selectedId ? 900 : pin.status === 'available' ? 0 : 500}
+          icon={pinIcon(pin, pin.poi.id === selectedId ? 'selected' : pin.poi.id === hoveredId ? 'hover' : null)}
+          zIndexOffset={pin.poi.id === selectedId || pin.poi.id === hoveredId ? 900 : pin.status === 'available' ? 0 : 500}
           eventHandlers={{
             click: (event) => {
               L.DomEvent.stopPropagation(event);
@@ -135,7 +145,7 @@ export function LeafletMap({ center, radius, pins, selectedId, mapStyle, onSelec
             },
           }}
         >
-          <Tooltip direction="top" offset={[0, -14]} className="poi-tooltip">
+          <Tooltip direction="top" offset={[0, -PIN_HEIGHT * 0.85]} className="poi-tooltip">
             {pin.poi.name}
           </Tooltip>
         </Marker>

@@ -1,79 +1,80 @@
-# 🏙️ Landlord Empire – Đế chế Bất động sản trên bản đồ thật
+# Landlord Empire – Đế chế Bất động sản TP. Hồ Chí Minh
 
-Web game mô phỏng đầu tư bất động sản phong cách *location-based tycoon* tại **TP. Hồ Chí Minh**: quét các địa điểm **thật** quanh trạm quản lý, mua cổ phần, thu tiền thuê theo thời gian thực, nâng cấp, đấu giá với nhà đầu tư AI và nâng kỹ năng tài phiệt.
+Web game mô phỏng đầu tư bất động sản phong cách *location-based tycoon* tại **TP. Hồ Chí Minh**: tạo hồ sơ doanh nhân, quét các địa điểm **thật** quanh trạm quản lý, mua cổ phần bằng **VNĐ**, thu tiền thuê theo **lịch game có tốc độ 1x–8x**, chống **lạm phát** bằng **USD**, đấu giá với nhà đầu tư AI và nâng kỹ năng tài phiệt.
 
 **Tech:** React 18 · TypeScript · Vite · Tailwind CSS · Lucide React · Leaflet + ảnh tile Google Maps · OpenStreetMap/Google Places
 
-## 🚀 Chạy ngay
+## Chạy ngay
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở http://localhost:5173. Không cần API key:
+Mở http://localhost:5173 → màn hình chờ → tạo nhân vật (hoặc **TIẾP TỤC** nếu đã có save).
 
-- **Bản đồ:** ảnh tile Google Maps hiển thị trong Leaflet, có 2 lớp *Bản đồ* / *Vệ tinh* (nút trên bản đồ).
-  ⚠️ Đây là cách tải ảnh tile trực tiếp, không phải API chính thức của Google – vi phạm điều khoản sử dụng của Google và có thể bị chặn. Chỉ nên dùng cho demo/dự án cá nhân.
-- **Địa điểm:** lấy từ OpenStreetMap (Overpass API). Nếu mạng lỗi, game tự sinh bộ địa điểm mẫu để không bao giờ trống.
+- **Bản đồ:** ảnh tile Google Maps trong Leaflet, 2 lớp *Bản đồ* / *Vệ tinh*.
+  Lưu ý: tải ảnh tile trực tiếp không phải API chính thức của Google – vi phạm điều khoản sử dụng và có thể bị chặn. Chỉ nên dùng cho demo/dự án cá nhân.
+- **Địa điểm:** OpenStreetMap (Overpass API); mất mạng thì tự sinh địa điểm mẫu.
+- **Google Places (tuỳ chọn):** `cp .env.example .env`, điền `VITE_GOOGLE_MAPS_API_KEY`.
 
 ### Vùng chơi: TP.HCM mới
 
-Game chỉ hoạt động trong **TP. Hồ Chí Minh sau sáp nhập (1/7/2025)** = TP.HCM cũ + Bình Dương + Bà Rịa – Vũng Tàu (kể cả Côn Đảo). Ranh giới là đa giác **gần đúng** trong `src/config/region.ts` (sai số vài km ở vùng giáp ranh). Bản đồ bị khoá trong khung TP.HCM, vùng ngoài được phủ tối; không thể đặt trạm, tìm kiếm hay nhận địa điểm ngoài ranh giới. GPS ở ngoài TP.HCM thì trạm giữ nguyên vị trí (mặc định Q.1).
+TP.HCM sau sáp nhập (1/7/2025) = TP.HCM cũ + Bình Dương + Bà Rịa – Vũng Tàu (kể cả Côn Đảo). Ranh giới là đa giác **gần đúng** trong `src/config/region.ts`.
 
-### Lấy địa điểm từ Google Places (tuỳ chọn)
+## Hệ thống chính
 
-```bash
-cp .env.example .env
-```
-
-Điền `VITE_GOOGLE_MAPS_API_KEY` (bật *Maps JavaScript API*, *Places API (New)*, *Geocoding API*), rồi chạy lại `npm run dev`. Key chỉ dùng cho dữ liệu địa điểm & tìm kiếm; nếu key lỗi, game tự quay về OpenStreetMap.
-
-## 🎮 Cách chơi
-
-| Tab | Chức năng |
+| Hệ thống | Chi tiết |
 | --- | --- |
-| **Bản đồ** | Radar quét POI thật quanh trạm quản lý. Bấm ghim/danh sách để mua cổ phần. Bấm lên bản đồ hoặc tìm địa chỉ trong TP.HCM để di chuyển trạm (miễn phí trong 2 km), nút GPS để về vị trí thật, nút đổi lớp Bản đồ/Vệ tinh. |
-| **Danh mục** | Xem lợi nhuận từng BĐS, mua thêm cổ phần, lắp nâng cấp (+10% → +25% tiền thuê), bán cho Ngân hàng (80%) hoặc đưa lên sàn đấu giá. |
-| **Sàn GD** | Đấu giá với AI (trả giá +5%, tiền được ký quỹ và hoàn lại nếu bị trả đè), theo dõi phiên của bạn, chấp nhận/từ chối đề nghị mua 110–150%. |
-| **Kỹ năng** | 5 kỹ năng Lv.1 → Lv.10 nâng bằng 🪙: Chủ đất, Nhà cải tiến, Kế toán, Thám hiểm, Tài phiệt. |
-| **Tài chính** | Báo cáo thu/chi, thống kê trọn đời, lịch sử giao dịch, bật/tắt âm thanh, xuất/nhập Save JSON, chơi lại. |
+| **Thời gian** | Lịch bắt đầu `01/01/2026 08:00`. Ở 1x: **1 ngày game = 6 phút thực** (15 giây thực = 1 giờ game). Tốc độ `⏸ / 1x / 2x / 4x / 6x / 8x` trên HUD; pause dừng mọi thứ (tiền thuê, giấy tờ, đấu giá). |
+| **Tiền tệ** | Tiền chính **VNĐ** (khởi đầu 1,2 Tỷ ₫); **USD** (khởi đầu $500) dùng nâng kỹ năng, đẩy nhanh giấy tờ, mua landmark. |
+| **Tỉ giá** | Bắt đầu 25.400 ₫/USD, biến động −0,3%…+0,4%/ngày, xu hướng tăng theo lạm phát. Đổi tiền phí 1,5%. |
+| **Lạm phát** | 3,0%–5,5%/năm theo chu kỳ 4 năm, tích luỹ vào **CPI**. Giá BĐS, tiền thuê, bảo trì đều nhân CPI. |
+| **Hồ sơ** | Họ tên, ngày sinh (tuổi tự tăng vào sinh nhật + quà $100), giới tính, quê quán, học vấn, hôn nhân, điểm tín dụng 300–850, danh hiệu tự động, nhật ký cột mốc. Avatar: 4 mẫu có sẵn hoặc tải ảnh (tự nén 128×128). |
+| **Vắng mặt** | Đóng tab > 2 phút: lịch chạy ở 1x, tối đa 12 giờ game, thu nhập cộng thẳng tiền mặt. |
 
-- **1 giờ thực tế = 1 ngày kinh doanh** (1 chu kỳ thu tiền đầy đủ).
-- Tiền thuê chảy vào **két** (sức chứa = 2h thu nhập, tăng theo kỹ năng Tài phiệt) – nhớ bấm *Thu tiền thuê*.
-- Mua xong, BĐS mất 10–60 giây **làm giấy tờ** trước khi sinh lời (hoàn tất ngay bằng 🪙).
-- Đóng tab rồi quay lại: nhận **thu nhập khi vắng mặt** (tối đa 12 giờ).
-- Lên cấp nhận tiền mặt + Xu vàng; XP đến từ mua bán, thu tiền, đấu giá.
+### Định giá theo hạng (giá gốc, CPI = 1)
 
-## 📐 Công thức cân bằng (`src/config/balance.ts`)
+| Hạng | Loại hình | Giá trị 100% |
+| --- | --- | --- |
+| 1 – Quán nhỏ | Cà phê, quán ăn, tạp hoá, dịch vụ | 250 Tr – 800 Tr ₫ |
+| 2 – Kinh doanh vừa | Nhà hàng, siêu thị mini, gym | 1 – 3,5 Tỷ ₫ |
+| 3 – Tổ chức lớn | Khách sạn, trường học, bệnh viện | 5 – 15 Tỷ ₫ |
+| 4 – Landmark | TTTM, công viên lớn, địa danh | 20 – 100 Tỷ ₫ |
 
 ```
-BaseRentPerDay   = Value × 0.08 × (1 + FootTrafficBonus[0..0.5])
-Maintenance      = BaseRent × 0.25 × (1 − AccountantBonus)
-NetProfit        = BaseRent × Own% × (1 + Upgrade + Innovator) − Maintenance × Own%
+BaseRentPerDay = Value × CPI × 0.08 × (1 + FootTrafficBonus)
+Maintenance    = BaseRent × 0.25 × (1 − AccountantBonus)
+NetProfit      = BaseRent × Own% × (1 + Upgrade + Innovator) − Maintenance × Own%
 ```
 
-## 🗂️ Cấu trúc
+## Cấu trúc
 
 ```
 src/
-├── utils/geo.ts               # Kiểm tra điểm nằm trong TP.HCM
-├── types/game.ts              # Toàn bộ interface
-├── config/balance.ts          # Bảng giá, kỹ năng, nâng cấp, hằng số
-├── config/region.ts           # Ranh giới TP.HCM mới (đa giác gần đúng)
-├── services/mapService.ts     # Google Places / Overpass / POI mẫu / geocode / GPS
+├── types/game.ts               # Toàn bộ interface (GameState, PlayerProfile, MacroState...)
+├── config/
+│   ├── balance.ts              # Giá VNĐ, thời gian, kỹ năng, nâng cấp, sàn, tỉ giá, lạm phát
+│   ├── profile.ts              # Học vấn, tỉnh thành, tín dụng, cột mốc
+│   └── region.ts               # Ranh giới TP.HCM mới
 ├── engine/
-│   ├── economy.ts             # Pure functions: định giá, dòng tiền, ROI, AI offer/listing
-│   ├── actions.ts             # Chuyển trạng thái thuần: mua, bán, đấu giá, tick
-│   ├── storage.ts             # Lưu/tải/xuất/nhập save
-│   └── audio.ts               # Âm thanh Web Audio API
-├── hooks/useGameEngine.ts     # State, vòng lặp 1s, offline, auto-save
+│   ├── economy.ts              # Pure functions: định giá (CPI), dòng tiền, ROI, AI listing/offer
+│   ├── macroEconomy.ts         # Lạm phát, CPI, tỉ giá, báo giá đổi tiền
+│   ├── profile.ts              # Tuổi, sinh nhật, danh hiệu, cột mốc
+│   ├── actions.ts              # Chuyển trạng thái thuần + tick theo đồng hồ game
+│   ├── storage.ts              # Lưu/tải/xuất/nhập save (v2)
+│   └── audio.ts                # Âm thanh Web Audio API
+├── hooks/useGameEngine.ts      # State, vòng lặp 0,5s, offline, auto-save
+├── services/mapService.ts      # Overpass / Google Places / POI mẫu / geocode / GPS
 ├── components/
-│   ├── map/                   # WorldMap, LeafletMap (tile Google), GooglePlacesBridge, pins
-│   ├── hud/                   # TopHud, BottomNav
-│   ├── panels/                # Buy drawer, Nearby list, Portfolio, Marketplace, Skills, Finance
-│   └── ui/                    # Sheet, Dialog, Toasts, Stat, CategoryIcon
+│   ├── SplashScreen.tsx        # Màn hình chờ + tạo nhân vật
+│   ├── icons/GameSvgs.tsx      # Logo, tờ tiền VNĐ/USD, két, ghim 4 cấp, avatar preset
+│   ├── hud/                    # TopHud (module card), BottomNav (floating dock)
+│   ├── map/                    # WorldMap, LeafletMap, GooglePlacesBridge, pins
+│   ├── panels/                 # Buy drawer, Radar list, Portfolio, Marketplace, Skills, Finance, Profile, Exchange
+│   └── ui/                     # Sheet, Modal, Dialog, Toasts, KpiCard, Sparkline, Avatar...
 └── App.tsx
 ```
 
-Tất cả tên địa điểm mẫu và nhà đầu tư AI là hư cấu. Ảnh bản đồ © Google · Dữ liệu địa điểm © OpenStreetMap contributors / © Google.
+Save cũ (phiên bản dùng $) không tương thích với hệ VNĐ mới – game sẽ yêu cầu tạo nhân vật mới.
+Tên địa điểm mẫu và nhà đầu tư AI là hư cấu. Ảnh bản đồ © Google · Dữ liệu địa điểm © OpenStreetMap contributors / © Google.

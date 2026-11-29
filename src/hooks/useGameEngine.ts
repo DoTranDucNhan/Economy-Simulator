@@ -1,25 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SKILL_EFFECTS, TIME } from '../config/balance';
-import * as actions from '../engine/actions';
-import { setSoundEnabled, playSound } from '../engine/audio';
-import { distanceMeters, moveCost, netWorth, portfolioCashFlow, vaultCapacity } from '../engine/economy';
-import { clearSave, downloadSave, loadGame, parseSave, saveGame } from '../engine/storage';
+import { DEFAULT_PROFILE_INPUT } from '../config/profile';
 import { REGION_NAME } from '../config/region';
+import * as actions from '../engine/actions';
+import { playSound, setSoundEnabled } from '../engine/audio';
+import { distanceMeters, moveCost, netWorth, portfolioCashFlow, vaultCapacity } from '../engine/economy';
+import { reputationTitle } from '../engine/profile';
+import { clearSave, downloadSave, loadGame, parseSave, saveGame } from '../engine/storage';
 import { fetchNearbyPois, getBrowserPosition, isGoogleReady, mapConfig } from '../services/mapService';
-import { isInServiceArea } from '../utils/geo';
 import type {
   ActionResult,
   GameEvent,
+  GameSpeed,
   GameState,
   LatLng,
-  PoiProvider,
+  NewProfileInput,
   OfflineReport,
+  PoiProvider,
   PoiSource,
+  ProfilePatch,
   PropertyPOI,
   SkillId,
   ToastTone,
   UpgradeId,
 } from '../types/game';
+import { isInServiceArea } from '../utils/geo';
 
 export interface Toast {
   id: number;
@@ -37,9 +42,12 @@ const TOAST_LIFETIME_MS = 3800;
 const MAX_TOASTS = 4;
 
 export function useGameEngine() {
-  const [state, setState] = useState<GameState>(() => loadGame() ?? actions.createInitialState(Date.now()));
+  const [savedGame, setSavedGame] = useState<GameState | null>(() => loadGame());
+  const [state, setState] = useState<GameState>(
+    () => savedGame ?? actions.createInitialState(Date.now(), DEFAULT_PROFILE_INPUT),
+  );
   const stateRef = useRef(state);
-  const [now, setNow] = useState(() => Date.now());
+  const [started, setStarted] = useState(false);
   const [pois, setPois] = useState<PropertyPOI[]>([]);
   const poisRef = useRef<PropertyPOI[]>([]);
   const [poiStatus, setPoiStatus] = useState<PoiStatus>({ loading: false, source: null, note: '' });
@@ -76,9 +84,10 @@ export function useGameEngine() {
     [pushToast],
   );
 
+  /** Mọi hành động nhận state hiện tại và giờ game hiện tại. */
   const commit = useCallback(
-    (run: (current: GameState, time: number) => ActionResult) => {
-      const result = run(stateRef.current, Date.now());
+    (run: (current: GameState, gameTime: number) => ActionResult) => {
+      const result = run(stateRef.current, stateRef.current.clock.gameTime);
       stateRef.current = result.state;
       setState(result.state);
       handleEvents(result.events);
@@ -89,16 +98,15 @@ export function useGameEngine() {
   /* --------------------------- Vòng lặp & lưu game --------------------------- */
 
   useEffect(() => {
-    const step = () => {
-      commit((current, time) => actions.tick(current, time, poisRef.current, Math.random));
-      setNow(Date.now());
-    };
+    if (!started) return;
+    const step = () => commit((current) => actions.tick(current, Date.now(), poisRef.current, Math.random));
     step();
     const interval = window.setInterval(step, TIME.tickMs);
     return () => window.clearInterval(interval);
-  }, [commit]);
+  }, [commit, started]);
 
   useEffect(() => {
+    if (!started) return;
     const persist = () => saveGame(stateRef.current);
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') persist();
@@ -112,7 +120,7 @@ export function useGameEngine() {
       window.removeEventListener('beforeunload', persist);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [started]);
 
   useEffect(() => setSoundEnabled(state.settings.sound), [state.settings.sound]);
 
@@ -136,9 +144,9 @@ export function useGameEngine() {
   }, []);
 
   useEffect(() => {
-    if (waitingForGoogle) return;
+    if (!started || waitingForGoogle) return;
     void refreshPois();
-  }, [lat, lng, radius, providerVersion, waitingForGoogle, refreshPois]);
+  }, [lat, lng, radius, providerVersion, waitingForGoogle, refreshPois, started]);
 
   const onProviderReady = useCallback(() => setProviderVersion((version) => version + 1), []);
 
@@ -173,15 +181,32 @@ export function useGameEngine() {
   );
 
   useEffect(() => {
-    if (stateRef.current.settings.gpsAsked) return;
+    if (!started || stateRef.current.settings.gpsAsked) return;
     updateSettings({ gpsAsked: true });
     void locateMe(true);
-  }, [locateMe, updateSettings]);
+  }, [locateMe, updateSettings, started]);
 
   /* ------------------------------ Hành động ------------------------------ */
 
   const api = useMemo(
     () => ({
+      startNewGame: (input: NewProfileInput) => {
+        clearSave();
+        const fresh = actions.createInitialState(Date.now(), input);
+        commit(() => ({
+          state: { ...fresh, settings: { ...fresh.settings, sound: stateRef.current.settings.sound } },
+          events: [{ type: 'toast', message: `Chào mừng ${fresh.profile.fullName} đến với TP. Hồ Chí Minh!`, tone: 'gold' }],
+        }));
+        setStarted(true);
+      },
+      continueGame: () => {
+        commit((current) => ({ state: current, events: [{ type: 'sound', sound: 'click' }] }));
+        setStarted(true);
+      },
+      setSpeed: (speed: GameSpeed) => commit((s) => actions.setSpeed(s, speed)),
+      updateProfile: (patch: ProfilePatch) => commit((s) => actions.updateProfile(s, patch)),
+      buyUsd: (vnd: number) => commit((s) => actions.buyUsd(s, vnd)),
+      sellUsd: (usd: number) => commit((s) => actions.sellUsd(s, usd)),
       buyShares: (poi: PropertyPOI, percent: number) => commit((s, t) => actions.buyShares(s, poi, percent, t)),
       speedUpPaperwork: (id: string) => commit((s, t) => actions.speedUpPaperwork(s, id, t)),
       buyUpgrade: (id: string, upgradeId: UpgradeId) => commit((s) => actions.buyUpgrade(s, id, upgradeId)),
@@ -205,7 +230,7 @@ export function useGameEngine() {
         try {
           const loaded = parseSave(text);
           commit(() => ({
-            state: { ...loaded, lastTick: Date.now() },
+            state: { ...loaded, clock: { ...loaded.clock, lastRealTick: Date.now() } },
             events: [{ type: 'toast', message: 'Đã nhập file save thành công!', tone: 'success' }],
           }));
         } catch (error) {
@@ -214,11 +239,11 @@ export function useGameEngine() {
       },
       resetGame: () => {
         clearSave();
-        const fresh = actions.createInitialState(Date.now(), stateRef.current.player.position);
-        commit(() => ({
-          state: { ...fresh, settings: { ...fresh.settings, gpsAsked: true, sound: stateRef.current.settings.sound } },
-          events: [{ type: 'toast', message: 'Đã bắt đầu đế chế mới!', tone: 'info' }],
-        }));
+        setSavedGame(null);
+        setStarted(false);
+        const fresh = actions.createInitialState(Date.now(), DEFAULT_PROFILE_INPUT);
+        stateRef.current = fresh;
+        setState(fresh);
       },
     }),
     [commit, locateMe, pushToast, refreshPois, updateSettings],
@@ -227,16 +252,19 @@ export function useGameEngine() {
   /* ------------------------------- Dẫn xuất ------------------------------- */
 
   const derived = useMemo(() => {
-    const cashFlow = portfolioCashFlow(state.properties, state.player.skills, now);
+    const gameTime = state.clock.gameTime;
+    const cashFlow = portfolioCashFlow(state.properties, state.player.skills, gameTime, state.macro.cpi);
+    const worth = netWorth(state);
     return {
       cashFlow,
-      netWorth: netWorth(state),
+      netWorth: worth,
       radius,
       maxProperties: actions.maxProperties(state),
       ownedCount: actions.ownedCount(state),
       vaultCapacity: vaultCapacity(cashFlow.net, state.player.skills.tycoon),
+      title: reputationTitle(worth, state.profile.age, state.profile.gender),
     };
-  }, [state, now, radius]);
+  }, [state, radius]);
 
   const visiblePois = useMemo(
     () => pois.map((poi) => actions.resolvePoi(state, state.properties[poi.id]?.poi ?? poi)),
@@ -245,7 +273,9 @@ export function useGameEngine() {
 
   return {
     state,
-    now,
+    started,
+    savedGame,
+    now: state.clock.gameTime,
     pois: visiblePois,
     poiStatus,
     poiProvider,

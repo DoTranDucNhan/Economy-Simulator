@@ -1,4 +1,5 @@
 import { INITIAL_SKILLS, SAVE_KEY, SAVE_VERSION } from '../config/balance';
+import { DEFAULT_PROFILE_INPUT } from '../config/profile';
 import type { GameState } from '../types/game';
 import { isInServiceArea } from '../utils/geo';
 import { createInitialState } from './actions';
@@ -8,17 +9,20 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 
 /** Hợp nhất dữ liệu save với state mặc định để chống thiếu trường khi nâng phiên bản. */
 export function normalizeSave(raw: unknown, now = Date.now()): GameState {
-  if (!isObject(raw) || !isObject(raw.player) || typeof raw.player.cash !== 'number') {
-    throw new Error('File save không hợp lệ.');
+  if (!isObject(raw) || raw.version !== SAVE_VERSION || !isObject(raw.player) || !isObject(raw.profile) || !isObject(raw.clock)) {
+    throw new Error('File save không hợp lệ hoặc thuộc phiên bản cũ (đơn vị $).');
   }
-  const base = createInitialState(now);
-  const data = raw as unknown as Partial<GameState>;
-  const player = data.player ?? base.player;
+  const base = createInitialState(now, DEFAULT_PROFILE_INPUT);
+  const data = raw as unknown as GameState;
+  const player = data.player;
   const position = player.position && isInServiceArea(player.position) ? player.position : base.player.position;
   return {
     ...base,
     ...data,
     version: SAVE_VERSION,
+    clock: { ...base.clock, ...data.clock, lastRealTick: Math.min(data.clock.lastRealTick ?? now, now) },
+    macro: { ...base.macro, ...data.macro },
+    profile: { ...base.profile, ...data.profile, milestones: Array.isArray(data.profile.milestones) ? data.profile.milestones : [] },
     player: { ...base.player, ...player, position, skills: { ...INITIAL_SKILLS, ...player.skills } },
     properties: isObject(data.properties) ? data.properties : {},
     aiOwnership: isObject(data.aiOwnership) ? data.aiOwnership : {},
@@ -27,7 +31,6 @@ export function normalizeSave(raw: unknown, now = Date.now()): GameState {
     transactions: Array.isArray(data.transactions) ? data.transactions : [],
     stats: { ...base.stats, ...data.stats },
     settings: { ...base.settings, ...data.settings },
-    lastTick: typeof data.lastTick === 'number' ? Math.min(data.lastTick, now) : now,
   };
 }
 

@@ -12,19 +12,24 @@
   }
 
   body {
-    @apply bg-ink-950 font-sans text-slate-100 antialiased;
+    @apply bg-[#070B14] font-sans text-slate-100 antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #2a3a5a transparent;
+    scrollbar-color: #1e293b transparent;
   }
 }
 
 @layer components {
+  /* Khối kính tối dùng cho mọi card lớn. */
   .card {
-    @apply rounded-2xl border border-white/5 bg-ink-850/90 shadow-lg shadow-black/20;
+    @apply rounded-2xl border border-slate-800/80 bg-slate-900/80 shadow-xl shadow-black/30 backdrop-blur;
+  }
+
+  .glass {
+    @apply border border-white/15 bg-white/10 shadow-xl shadow-black/30 backdrop-blur-md;
   }
 
   .btn {
@@ -33,11 +38,11 @@
   }
 
   .btn-primary {
-    @apply btn bg-emerald-500 text-ink-950 hover:bg-emerald-400;
+    @apply btn bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20 hover:from-emerald-400 hover:to-teal-400;
   }
 
   .btn-gold {
-    @apply btn bg-amber-400 text-ink-950 hover:bg-amber-300;
+    @apply btn bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-300 hover:to-yellow-400;
   }
 
   .btn-danger {
@@ -45,32 +50,70 @@
   }
 
   .btn-ghost {
-    @apply btn bg-white/5 text-slate-200 hover:bg-white/10;
+    @apply btn border border-slate-700/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold;
   }
 
   .label {
-    @apply text-[11px] font-medium uppercase tracking-wide text-slate-400;
+    @apply text-[10px] font-semibold uppercase tracking-wider text-slate-400;
   }
 
+  /* Số tiền & chỉ số. */
   .num {
-    font-variant-numeric: tabular-nums;
+    @apply font-mono font-bold tabular-nums;
+  }
+
+  .input {
+    @apply w-full rounded-xl border border-slate-700/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none
+      transition placeholder:text-slate-500 focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/20;
   }
 
   .range {
-    @apply h-2 w-full cursor-pointer appearance-none rounded-full bg-ink-700;
+    @apply h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-700;
   }
 
   .range::-webkit-slider-thumb {
-    @apply h-5 w-5 appearance-none rounded-full border-2 border-ink-950 bg-emerald-400 shadow;
+    @apply h-5 w-5 appearance-none rounded-full border-2 border-slate-950 bg-emerald-400 shadow;
   }
 
   .range::-moz-range-thumb {
-    @apply h-5 w-5 rounded-full border-2 border-ink-950 bg-emerald-400;
+    @apply h-5 w-5 rounded-full border-2 border-slate-950 bg-emerald-400;
   }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ------------------------------ Màn hình chờ ------------------------------ */
+
+.splash-bg {
+  background:
+    radial-gradient(circle at 50% 30%, rgba(245, 184, 61, 0.12), transparent 45%),
+    linear-gradient(180deg, #070b14 0%, #0f172a 100%);
+}
+
+.splash-grid {
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(circle at 50% 40%, black 30%, transparent 75%);
+}
+
+.gold-glow {
+  background: linear-gradient(180deg, #fde68a 0%, #f5b83d 55%, #b45309 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(245, 184, 61, 0.45));
 }
 
 /* ---------------------------- Radar trên bản đồ ---------------------------- */
@@ -108,28 +151,42 @@
   z-index: -1;
 }
 
-.poi-pin {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 9999px;
-  border: 2px solid #fff;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
-  transition: transform 0.15s ease;
+/* Ghim SVG (MapPinSvg) – màu theo phân hạng, xanh lá ✓ khi đã sở hữu. */
+.map-pin {
+  transform-origin: 50% 91%;
+  transition: transform 0.15s ease, filter 0.15s ease;
   cursor: pointer;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 
-.poi-pin:hover,
-.poi-pin.is-selected {
+.map-pin svg {
+  display: block;
+}
+
+.map-pin.is-pending {
+  animation: pin-pending 1.4s ease-in-out infinite;
+}
+
+.map-pin.is-soldout {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+
+.map-pin:hover,
+.map-pin.is-hover,
+.map-pin.is-selected {
   transform: scale(1.3);
+  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85));
 }
 
-.poi-pin.is-selected {
-  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7), 0 3px 8px rgba(0, 0, 0, 0.35);
+@keyframes pin-pending {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.4));
+  }
+  50% {
+    filter: drop-shadow(0 0 9px rgba(245, 158, 11, 0.95));
+  }
 }
 
 @keyframes radar-spin {
@@ -150,7 +207,7 @@
 }
 
 .leaflet-container {
-  background: #dfe6ee;
+  background: #0f172a;
   font-family: inherit;
 }
 
@@ -160,7 +217,7 @@
 }
 
 .leaflet-tooltip.poi-tooltip {
-  @apply rounded-lg border-0 bg-ink-900 px-2 py-1 text-xs font-semibold text-white shadow-lg;
+  @apply rounded-lg border-0 bg-slate-900 px-2 py-1 text-xs font-semibold text-white shadow-lg;
 }
 
 .leaflet-tooltip.poi-tooltip::before {
