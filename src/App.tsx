@@ -1,11 +1,19 @@
-import { MapPinned, Moon } from 'lucide-react';
+import { Building, Briefcase, PieChart, Receipt, Sparkles, MapPinned, Moon } from 'lucide-react';
 import { useState } from 'react';
 import { SplashScreen } from './components/SplashScreen';
 import { BottomNav } from './components/hud/BottomNav';
 import { TopHud } from './components/hud/TopHud';
+import { SeaRegionModal, type SeaTab } from './components/map/SeaRegionModal';
 import { WorldMap } from './components/map/WorldMap';
 import type { TierFilter } from './components/map/pins';
 import { BuyPropertyDrawer } from './components/panels/BuyPropertyDrawer';
+import { CorporationPanel } from './components/panels/CorporationPanel';
+import { LifeHubPanel } from './components/panels/LifeHubPanel';
+import { MarketHubPanel } from './components/panels/MarketHubPanel';
+import { BankPanel } from './components/panels/market/BankPanel';
+import { StocksPanel } from './components/panels/market/StocksPanel';
+import { TabbedHub } from './components/panels/TabbedHub';
+import { TaxPanel } from './components/panels/TaxPanel';
 import { ExchangeModal } from './components/panels/ExchangeModal';
 import { FinancePanel } from './components/panels/FinancePanel';
 import { MarketplacePanel } from './components/panels/MarketplacePanel';
@@ -27,7 +35,7 @@ interface MoveRequest {
   label?: string;
 }
 
-type ModalId = 'profile' | 'exchange' | null;
+type ModalId = 'profile' | 'exchange' | SeaTab | null;
 
 export default function App() {
   const game = useGameEngine();
@@ -48,14 +56,15 @@ export default function App() {
     );
   }
 
-  const { cpi } = state.macro;
+  const { ctx } = derived;
   const speed = state.clock.speed;
   const position = state.player.position;
   const drawerOwned = drawerPoi ? state.properties[drawerPoi.id] : undefined;
   const drawerTarget = drawerPoi ? game.resolvePoi(drawerOwned?.poi ?? drawerPoi) : null;
   const moveDistance = moveRequest ? distanceMeters(position, moveRequest.position) : 0;
   const moveFee = moveCost(moveDistance);
-  const marketBadge = state.offers.length + state.listings.filter((listing) => listing.leader === 'player').length;
+  const auctionBadge = state.offers.length + state.listings.filter((listing) => listing.leader === 'player').length;
+  const taxBadge = state.expansion.tax.records.filter((record) => record.status !== 'paid').length;
 
   const requestMove = (target: LatLng, label?: string) => {
     if (isInServiceArea(target)) setMoveRequest({ position: target, label });
@@ -64,7 +73,7 @@ export default function App() {
   const openExchange = () => setModal('exchange');
 
   return (
-    <div className="flex h-full flex-col bg-[#070B14]">
+    <div className="flex h-full flex-col bg-app">
       <TopHud
         profile={state.profile}
         title={derived.title}
@@ -105,13 +114,14 @@ export default function App() {
               onRefresh={actions.refreshPois}
               onProviderReady={game.onProviderReady}
               onProviderFailed={game.onProviderFailed}
+              onOpenSea={setModal}
             />
             <NearbyList
               pois={game.pois}
               center={position}
               properties={state.properties}
               now={now}
-              cpi={cpi}
+              ctx={ctx}
               loading={game.poiStatus.loading}
               selectedId={drawerPoi?.id ?? null}
               filter={tierFilter}
@@ -121,59 +131,128 @@ export default function App() {
             />
           </>
         ) : (
-          <div className="h-full overflow-y-auto pb-28">
-            {tab === 'portfolio' && (
-              <PortfolioPanel
-                properties={state.properties}
-                player={state.player}
-                cashFlow={derived.cashFlow}
-                maxProperties={derived.maxProperties}
-                now={now}
-                speed={speed}
-                cpi={cpi}
-                onBuyMore={(owned) => setDrawerPoi(owned.poi)}
-                onSpeedUp={actions.speedUpPaperwork}
-                onUpgrade={actions.buyUpgrade}
-                onSellToBank={actions.sellToBank}
-                onListAuction={actions.listForAuction}
-                onGoToMap={() => setTab('buy')}
+          <div className="h-full overflow-y-auto pb-6">
+            {tab === 'assets' && (
+              <TabbedHub
+                tabs={[
+                  {
+                    id: 'realestate',
+                    label: 'Bất động sản',
+                    icon: Briefcase,
+                    content: (
+                      <PortfolioPanel
+                        properties={state.properties}
+                        player={state.player}
+                        cashFlow={derived.cashFlow}
+                        maxProperties={derived.maxProperties}
+                        now={now}
+                        speed={speed}
+                        ctx={ctx}
+                        onBuyMore={(owned) => setDrawerPoi(owned.poi)}
+                        onSpeedUp={actions.speedUpPaperwork}
+                        onUpgrade={actions.buyUpgrade}
+                        onSellToBank={actions.sellToBank}
+                        onListAuction={actions.listForAuction}
+                        onGoToMap={() => setTab('buy')}
+                      />
+                    ),
+                  },
+                  {
+                    id: 'corporation',
+                    label: 'Tập đoàn',
+                    icon: Building,
+                    content: (
+                      <CorporationPanel
+                        state={state}
+                        netWorth={derived.netWorth}
+                        onFound={actions.foundCorporation}
+                        onToggleExecutive={actions.toggleExecutive}
+                      />
+                    ),
+                  },
+                ]}
               />
             )}
-            {tab === 'market' && (
-              <MarketplacePanel
-                listings={state.listings}
-                offers={state.offers}
-                player={state.player}
-                now={now}
-                speed={speed}
-                cpi={cpi}
-                onBid={actions.placeBid}
-                onAcceptOffer={actions.acceptOffer}
-                onRejectOffer={actions.rejectOffer}
+            {tab === 'markets' && (
+              <MarketHubPanel
+                auctionBadge={auctionBadge}
+                auction={
+                  <MarketplacePanel
+                    listings={state.listings}
+                    offers={state.offers}
+                    player={state.player}
+                    now={now}
+                    speed={speed}
+                    ctx={ctx}
+                    onBid={actions.placeBid}
+                    onAcceptOffer={actions.acceptOffer}
+                    onRejectOffer={actions.rejectOffer}
+                  />
+                }
+                stocks={<StocksPanel state={state} onBuy={actions.buyStock} onSell={actions.sellStock} />}
+                bank={
+                  <BankPanel
+                    state={state}
+                    ctx={ctx}
+                    onOpenExchange={openExchange}
+                    onDeposit={actions.openDeposit}
+                    onWithdraw={actions.withdrawDeposit}
+                    onBorrow={actions.takeLoan}
+                    onRepay={actions.repayLoan}
+                  />
+                }
               />
             )}
-            {tab === 'skills' && (
-              <SkillsPanel player={state.player} usdRate={state.macro.usdRate} onUpgrade={actions.upgradeSkill} onOpenExchange={openExchange} />
+            {tab === 'life' && (
+              <LifeHubPanel
+                state={state}
+                onEnroll={actions.enrollCourse}
+                onAdvanceRelationship={actions.advanceRelationship}
+                onHaveChild={actions.haveChild}
+                onLifestyle={actions.setLifestyle}
+                onSendAbroad={actions.sendChildAbroad}
+                onPost={actions.publishPost}
+                onCharity={actions.donateCharity}
+              />
             )}
             {tab === 'finance' && (
-              <FinancePanel
-                state={state}
-                cashFlow={derived.cashFlow}
-                netWorth={derived.netWorth}
-                poiProvider={game.poiProvider}
-                poiNote={game.poiStatus.note}
-                onOpenExchange={openExchange}
-                onToggleSound={actions.setSound}
-                onExport={actions.exportSave}
-                onImport={actions.importSave}
-                onReset={actions.resetGame}
+              <TabbedHub
+                tabs={[
+                  {
+                    id: 'report',
+                    label: 'Báo cáo & Lạm phát',
+                    icon: PieChart,
+                    content: (
+                      <FinancePanel
+                        state={state}
+                        cashFlow={derived.cashFlow}
+                        netWorth={derived.netWorth}
+                        ctx={ctx}
+                        poiProvider={game.poiProvider}
+                        poiNote={game.poiStatus.note}
+                        onOpenExchange={openExchange}
+                        onToggleSound={actions.setSound}
+                        onExport={actions.exportSave}
+                        onImport={actions.importSave}
+                        onReset={actions.resetGame}
+                      />
+                    ),
+                  },
+                  { id: 'tax', label: 'Quyết toán Thuế', icon: Receipt, badge: taxBadge, content: <TaxPanel state={state} onPay={actions.payTax} /> },
+                  {
+                    id: 'skills',
+                    label: 'Kỹ năng',
+                    icon: Sparkles,
+                    content: <SkillsPanel player={state.player} usdRate={state.macro.usdRate} onUpgrade={actions.upgradeSkill} onOpenExchange={openExchange} />,
+                  },
+                ]}
               />
             )}
           </div>
         )}
       </main>
 
-      <BottomNav active={tab} onChange={setTab} badges={{ market: marketBadge }} />
+      <BottomNav active={tab} onChange={setTab} badges={{ markets: auctionBadge, finance: taxBadge }} />
 
       {drawerTarget && (
         <BuyPropertyDrawer
@@ -185,7 +264,7 @@ export default function App() {
           slotsFull={derived.ownedCount >= derived.maxProperties}
           now={now}
           speed={speed}
-          cpi={cpi}
+          ctx={ctx}
           onBuy={(percent) => {
             actions.buyShares(drawerTarget, percent);
             setDrawerPoi(null);
@@ -198,6 +277,7 @@ export default function App() {
       {modal === 'profile' && (
         <ProfileModal
           profile={state.profile}
+          passport={state.expansion.passport}
           player={state.player}
           stats={state.stats}
           netWorth={derived.netWorth}
@@ -207,6 +287,9 @@ export default function App() {
           onUpdate={actions.updateProfile}
           onClose={() => setModal(null)}
         />
+      )}
+      {(modal === 'map' || modal === 'embassy') && (
+        <SeaRegionModal state={state} netWorth={derived.netWorth} initialTab={modal} onApply={actions.applyVisa} onClose={() => setModal(null)} />
       )}
       {modal === 'exchange' && (
         <ExchangeModal
@@ -220,7 +303,7 @@ export default function App() {
 
       <Dialog
         open={moveRequest !== null}
-        icon={<MapPinned className="text-emerald-400" />}
+        icon={<MapPinned className="text-profit" />}
         title="Di chuyển trạm quản lý?"
         confirmLabel={moveFee > 0 ? `Di chuyển • ${formatVnd(moveFee, true)}` : 'Di chuyển miễn phí'}
         confirmDisabled={moveFee > state.player.cash}
@@ -230,17 +313,17 @@ export default function App() {
           setMoveRequest(null);
         }}
       >
-        {moveRequest?.label && <p className="mb-2 line-clamp-2 font-semibold text-slate-100">{moveRequest.label}</p>}
+        {moveRequest?.label && <p className="mb-2 line-clamp-2 font-semibold text-fg">{moveRequest.label}</p>}
         <p>
           Khoảng cách {formatDistance(moveDistance)}. Radar sẽ quét lại địa điểm thật tại vị trí mới.
           {moveFee > 0 ? ` Phí di chuyển xa: ${formatVnd(moveFee, true)}.` : ' Trong bán kính 2 km – miễn phí.'}
         </p>
-        {moveFee > state.player.cash && <p className="mt-2 text-rose-400">Không đủ tiền mặt.</p>}
+        {moveFee > state.player.cash && <p className="mt-2 text-loss">Không đủ tiền mặt.</p>}
       </Dialog>
 
       <Dialog
         open={game.offlineReport !== null}
-        icon={<Moon className="text-amber-300" />}
+        icon={<Moon className="text-usd" />}
         title="Báo cáo thu nhập khi vắng mặt"
         confirmLabel="Tuyệt vời!"
         tone="gold"
@@ -252,21 +335,21 @@ export default function App() {
               Bạn đã vắng mặt {formatDuration(game.offlineReport.realSeconds)}. Lịch game đã chạy thêm {formatGameDuration(game.offlineReport.gameMs)} (tối
               đa 12 giờ game).
             </p>
-            <div className="num space-y-1 rounded-xl bg-white/5 p-3 text-left text-sm">
+            <div className="num space-y-1 rounded-lg bg-inset p-3 text-left text-sm">
               <div className="flex justify-between">
                 <span>Tiền thuê</span>
-                <span className="text-emerald-400">+{formatVnd(game.offlineReport.rent, true)}</span>
+                <span className="text-profit">+{formatVnd(game.offlineReport.rent, true)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Bảo trì & thuế</span>
-                <span className="text-rose-400">-{formatVnd(game.offlineReport.maintenance, true)}</span>
+                <span className="text-loss">-{formatVnd(game.offlineReport.maintenance, true)}</span>
               </div>
-              <div className="flex justify-between border-t border-white/10 pt-1">
+              <div className="flex justify-between border-t border-line pt-1">
                 <span>Lợi nhuận ròng</span>
-                <span className="text-emerald-300">+{formatVnd(game.offlineReport.net, true)}</span>
+                <span className="text-profit">+{formatVnd(game.offlineReport.net, true)}</span>
               </div>
             </div>
-            <p className="text-xs text-slate-400">Đã cộng thẳng vào tiền mặt.</p>
+            <p className="text-xs text-muted">Đã cộng thẳng vào tiền mặt.</p>
           </div>
         )}
       </Dialog>

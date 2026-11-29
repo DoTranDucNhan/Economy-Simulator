@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 type Tone = 'default' | 'profit' | 'loss' | 'gold';
 
 const TONES: Record<Tone, string> = {
-  default: 'text-slate-100',
-  profit: 'text-emerald-400',
-  loss: 'text-rose-400',
-  gold: 'text-amber-300',
+  default: 'text-fg',
+  profit: 'text-profit',
+  loss: 'text-loss',
+  gold: 'text-usd',
 };
 
 interface StatProps {
@@ -19,13 +19,13 @@ interface StatProps {
 
 export function Stat({ label, value, hint, tone = 'default', icon }: StatProps) {
   return (
-    <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3">
+    <div className="rounded-lg border border-line bg-inset p-3">
       <div className="label flex items-center gap-1">
         {icon}
         {label}
       </div>
       <div className={`num mt-1 truncate text-sm ${TONES[tone]}`}>{value}</div>
-      {hint && <div className="mt-0.5 truncate text-[11px] text-slate-500">{hint}</div>}
+      {hint && <div className="mt-0.5 truncate text-[11px] text-muted">{hint}</div>}
     </div>
   );
 }
@@ -37,11 +37,11 @@ interface ProgressBarProps {
   barClassName?: string;
 }
 
-export function ProgressBar({ value, max, className = 'h-1.5', barClassName = 'bg-emerald-400' }: ProgressBarProps) {
+export function ProgressBar({ value, max, className = 'h-1.5', barClassName = 'bg-accent' }: ProgressBarProps) {
   const percent = max > 0 ? Math.min(100, (value / max) * 100) : 0;
   return (
-    <div className={`overflow-hidden rounded-full bg-white/10 ${className}`}>
-      <div className={`h-full rounded-full transition-[width] duration-500 ${barClassName}`} style={{ width: `${percent}%` }} />
+    <div className={`overflow-hidden rounded-md bg-inset ${className}`}>
+      <div className={`h-full rounded-md transition-[width] duration-500 ${barClassName}`} style={{ width: `${percent}%` }} />
     </div>
   );
 }
@@ -56,9 +56,9 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
     <div className="card flex flex-col items-center gap-2 px-6 py-10 text-center">
-      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-white/5 text-slate-400">{icon}</div>
+      <div className="grid h-14 w-14 place-items-center rounded-lg bg-inset text-muted">{icon}</div>
       <h3 className="font-bold">{title}</h3>
-      <p className="max-w-xs text-sm text-slate-400">{description}</p>
+      <p className="max-w-xs text-sm text-muted">{description}</p>
       {action}
     </div>
   );

@@ -10,6 +10,7 @@ import {
   TIME,
   UPGRADE_MAP,
 } from '../config/balance';
+import { LAND_BOOM } from '../config/expansionData';
 import type {
   BuyOffer,
   CashFlow,
@@ -24,6 +25,7 @@ import type {
   SkillId,
   UpgradeId,
 } from '../types/game';
+import type { MarketContext } from '../types/expansion';
 import { clamp, roundTo } from '../utils/format';
 import { hashString, pick, randomBetween, randomInt, seededRng, uid } from '../utils/random';
 
@@ -77,52 +79,59 @@ export function trafficBonus(poi: PropertyPOI): number {
   return ECONOMY.maxTrafficBonus * ratio;
 }
 
-/** Giá trị thị trường 100% hiện tại = giá gốc × CPI. */
-export const marketValue = (poi: PropertyPOI, cpi: number) => poi.baseValue * cpi;
+/** Ngữ cảnh chỉ có lạm phát, không buff (dùng cho test/giá trị gốc). */
+export const plainContext = (cpi: number): MarketContext => ({ cpi, rentBonus: 0, maintenanceCut: 0, boomTier: null });
 
-/** BaseRentPerDay = Value × 0.08 × (1 + FootTrafficBonus), tăng theo CPI. */
-export const baseRentPerDay = (poi: PropertyPOI, cpi: number) =>
-  marketValue(poi, cpi) * ECONOMY.rentRate * (1 + trafficBonus(poi));
+const boomFactor = (poi: PropertyPOI, ctx: MarketContext) => (ctx.boomTier === tierOf(poi) ? LAND_BOOM.multiplier : 1);
+
+/** Giá trị thị trường 100% hiện tại = giá gốc × CPI × (sốt đất +15% nếu đúng hạng). */
+export const marketValue = (poi: PropertyPOI, ctx: MarketContext) => poi.baseValue * ctx.cpi * boomFactor(poi, ctx);
+
+/** BaseRentPerDay = Value × 0.08 × (1 + FootTrafficBonus), tăng theo CPI & sốt đất. */
+export const baseRentPerDay = (poi: PropertyPOI, ctx: MarketContext) =>
+  marketValue(poi, ctx) * ECONOMY.rentRate * (1 + trafficBonus(poi));
 
 export const upgradeRentBonus = (upgrades: UpgradeId[]) =>
   upgrades.reduce((sum, id) => sum + UPGRADE_MAP[id].rentBonus, 0);
 
-export const propertyValue = (poi: PropertyPOI, upgrades: UpgradeId[], cpi: number) =>
-  marketValue(poi, cpi) * (1 + upgradeRentBonus(upgrades) * ECONOMY.upgradeValueFactor);
+export const propertyValue = (poi: PropertyPOI, upgrades: UpgradeId[], ctx: MarketContext) =>
+  marketValue(poi, ctx) * (1 + upgradeRentBonus(upgrades) * ECONOMY.upgradeValueFactor);
 
-export const holdingValue = (owned: OwnedProperty, cpi: number) =>
-  (propertyValue(owned.poi, owned.upgrades, cpi) * owned.ownership) / 100;
+export const holdingValue = (owned: OwnedProperty, ctx: MarketContext) =>
+  (propertyValue(owned.poi, owned.upgrades, ctx) * owned.ownership) / 100;
 
-export const sharePrice = (poi: PropertyPOI, percent: number, cpi: number) => (marketValue(poi, cpi) * percent) / 100;
+export const sharePrice = (poi: PropertyPOI, percent: number, ctx: MarketContext) => (marketValue(poi, ctx) * percent) / 100;
 
 export const usdFee = (poi: PropertyPOI, percent: number) => Math.ceil(CATEGORIES[poi.category].usdPerPercent * percent);
 
 export const availablePercent = (poi: PropertyPOI, playerOwnership: number) =>
   Math.max(0, Math.round((100 - poi.aiOwnedPercent - playerOwnership) * 10) / 10);
 
-export const upgradeCost = (owned: OwnedProperty, upgradeId: UpgradeId, cpi: number) =>
-  Math.round((marketValue(owned.poi, cpi) * UPGRADE_MAP[upgradeId].costRate * owned.ownership) / 100);
+export const upgradeCost = (owned: OwnedProperty, upgradeId: UpgradeId, ctx: MarketContext) =>
+  Math.round((marketValue(owned.poi, ctx) * UPGRADE_MAP[upgradeId].costRate * owned.ownership) / 100);
 
-export const bankBuybackPrice = (owned: OwnedProperty, percent: number, cpi: number) =>
-  Math.round((propertyValue(owned.poi, owned.upgrades, cpi) * percent * ECONOMY.bankBuybackRate) / 100);
+export const bankBuybackPrice = (owned: OwnedProperty, percent: number, ctx: MarketContext) =>
+  Math.round((propertyValue(owned.poi, owned.upgrades, ctx) * percent * ECONOMY.bankBuybackRate) / 100);
 
 /* ------------------------------- Dòng tiền -------------------------------- */
 
 /**
- * NetProfit/ngày = BaseRent × Own% × (1 + UpgradeBonus + InnovatorBonus) − Maintenance × Own%
- * Maintenance = BaseRent × 0.25 × (1 − AccountantBonus)
+ * NetProfit/ngày = BaseRent × Own% × (1 + UpgradeBonus + InnovatorBonus + ContextBonus) − Maintenance × Own%
+ * Maintenance = BaseRent × 0.25 × (1 − AccountantBonus) × (1 − ContextCut)
+ * ContextBonus/ContextCut đến từ Visa, sức ảnh hưởng, khoá học, CFO... (xem expansionEngine.marketContext).
  */
 export function projectedCashFlow(
   poi: PropertyPOI,
   ownership: number,
   upgrades: UpgradeId[],
   skills: Skills,
-  cpi: number,
+  ctx: MarketContext,
 ): CashFlow {
   const share = ownership / 100;
-  const baseRent = baseRentPerDay(poi, cpi);
-  const rentMultiplier = 1 + upgradeRentBonus(upgrades) + SKILL_EFFECTS.rentBonus(skills.innovator);
-  const maintenanceRate = ECONOMY.maintenanceRate * (1 - SKILL_EFFECTS.maintenanceReduction(skills.accountant));
+  const baseRent = baseRentPerDay(poi, ctx);
+  const rentMultiplier = 1 + upgradeRentBonus(upgrades) + SKILL_EFFECTS.rentBonus(skills.innovator) + ctx.rentBonus;
+  const maintenanceRate =
+    ECONOMY.maintenanceRate * (1 - SKILL_EFFECTS.maintenanceReduction(skills.accountant)) * (1 - ctx.maintenanceCut);
   const rent = baseRent * share * rentMultiplier;
   const maintenance = baseRent * maintenanceRate * share;
   return { rent, maintenance, net: rent - maintenance };
@@ -130,19 +139,19 @@ export function projectedCashFlow(
 
 export const isPaperworkPending = (owned: OwnedProperty, now: number) => now < owned.paperworkEndsAt;
 
-export function propertyCashFlow(owned: OwnedProperty, skills: Skills, now: number, cpi: number): CashFlow {
+export function propertyCashFlow(owned: OwnedProperty, skills: Skills, now: number, ctx: MarketContext): CashFlow {
   if (isPaperworkPending(owned, now)) return ZERO_FLOW;
-  return projectedCashFlow(owned.poi, owned.ownership, owned.upgrades, skills, cpi);
+  return projectedCashFlow(owned.poi, owned.ownership, owned.upgrades, skills, ctx);
 }
 
 export function portfolioCashFlow(
   properties: Record<string, OwnedProperty>,
   skills: Skills,
   now: number,
-  cpi: number,
+  ctx: MarketContext,
 ): CashFlow {
   return Object.values(properties).reduce(
-    (total, owned) => addFlows(total, propertyCashFlow(owned, skills, now, cpi)),
+    (total, owned) => addFlows(total, propertyCashFlow(owned, skills, now, ctx)),
     ZERO_FLOW,
   );
 }
@@ -153,12 +162,12 @@ export function accruedCashFlow(
   skills: Skills,
   from: number,
   to: number,
-  cpi: number,
+  ctx: MarketContext,
 ): CashFlow {
   return Object.values(properties).reduce((total, owned) => {
     const activeMs = Math.max(0, to - Math.max(from, owned.paperworkEndsAt));
     if (activeMs === 0) return total;
-    const perDay = projectedCashFlow(owned.poi, owned.ownership, owned.upgrades, skills, cpi);
+    const perDay = projectedCashFlow(owned.poi, owned.ownership, owned.upgrades, skills, ctx);
     return addFlows(total, scaleFlow(perDay, activeMs / DAY_MS));
   }, ZERO_FLOW);
 }
@@ -209,18 +218,44 @@ export const levelReward = (level: number) => ({
 
 export const skillCost = (skill: Skill, level: number) => Math.round(skill.baseCost * Math.pow(skill.costGrowth, level - 1));
 
-export function portfolioValue(properties: Record<string, OwnedProperty>, cpi: number): number {
-  return Object.values(properties).reduce((sum, owned) => sum + holdingValue(owned, cpi), 0);
+export function portfolioValue(properties: Record<string, OwnedProperty>, ctx: MarketContext): number {
+  return Object.values(properties).reduce((sum, owned) => sum + holdingValue(owned, ctx), 0);
 }
 
-/** Tài sản ròng (VNĐ) = tiền mặt + két + USD quy đổi + BĐS + tiền/cổ phần đang nằm trên sàn. */
-export function netWorth(state: GameState): number {
-  const { cpi, usdRate } = state.macro;
+/** Giá trị tài sản tài chính (VNĐ): tiền gửi, cổ phiếu trừ đi dư nợ vay. */
+export function financialAssets(state: GameState): { deposits: number; stocks: number; loans: number } {
+  const { bank, stocks } = state.expansion;
+  const rate = state.macro.usdRate;
+  const deposits = bank.deposits.reduce((sum, item) => sum + (item.currency === 'usd' ? item.principal * rate : item.principal), 0);
+  const stockValue = Object.entries(stocks.holdings).reduce(
+    (sum, [id, holding]) => sum + (holding?.shares ?? 0) * stocks.quotes[id as keyof typeof stocks.quotes].price,
+    0,
+  );
+  const loans = bank.loans.reduce((sum, loan) => sum + loan.balance, 0);
+  return { deposits, stocks: stockValue, loans };
+}
+
+/**
+ * Tài sản ròng (VNĐ) = tiền mặt + két + USD quy đổi + BĐS + tiền/cổ phần đang trên sàn
+ * + tiền gửi + cổ phiếu − dư nợ vay.
+ */
+export function netWorth(state: GameState, ctx: MarketContext): number {
+  const { usdRate } = state.macro;
   const listed = state.listings.reduce((sum, listing) => {
-    const shares = listing.isPlayerListing ? (propertyValue(listing.poi, listing.upgrades, cpi) * listing.sharePercent) / 100 : 0;
+    const shares = listing.isPlayerListing ? (propertyValue(listing.poi, listing.upgrades, ctx) * listing.sharePercent) / 100 : 0;
     return sum + listing.playerEscrow + shares;
   }, 0);
-  return state.player.cash + state.player.vault + state.player.usd * usdRate + portfolioValue(state.properties, cpi) + listed;
+  const finance = financialAssets(state);
+  return (
+    state.player.cash +
+    state.player.vault +
+    state.player.usd * usdRate +
+    portfolioValue(state.properties, ctx) +
+    listed +
+    finance.deposits +
+    finance.stocks -
+    finance.loans
+  );
 }
 
 /* ------------------------------ Sàn giao dịch ------------------------------ */
@@ -228,10 +263,10 @@ export function netWorth(state: GameState): number {
 /** Xác suất một sự kiện xảy ra trong `minutes` phút game với tần suất mỗi phút cho trước. */
 export const chanceWithin = (perMinute: number, minutes: number) => 1 - Math.pow(1 - perMinute, Math.max(0, minutes));
 
-export function createAiListing(poi: PropertyPOI, rng: Rng, now: number, cpi: number): MarketListing | null {
+export function createAiListing(poi: PropertyPOI, rng: Rng, now: number, ctx: MarketContext): MarketListing | null {
   if (poi.aiOwnedPercent < 2) return null;
   const sharePercent = Math.min(poi.aiOwnedPercent, randomInt(rng, 5, 35));
-  const value = (propertyValue(poi, [], cpi) * sharePercent) / 100;
+  const value = (propertyValue(poi, [], ctx) * sharePercent) / 100;
   const startPrice = roundTo(value * randomBetween(rng, 0.8, 1), PRICE_STEP);
   return {
     id: uid('lst'),
@@ -258,9 +293,9 @@ export function createPlayerListing(
   reservePrice: number,
   rng: Rng,
   now: number,
-  cpi: number,
+  ctx: MarketContext,
 ): MarketListing {
-  const value = (propertyValue(owned.poi, owned.upgrades, cpi) * sharePercent) / 100;
+  const value = (propertyValue(owned.poi, owned.upgrades, ctx) * sharePercent) / 100;
   return {
     id: uid('lst'),
     poi: owned.poi,
@@ -290,10 +325,10 @@ export function nextAiBid(listing: MarketListing, rng: Rng): number | null {
   return bid > listing.aiCeiling ? null : bid;
 }
 
-export function createAiOffer(owned: OwnedProperty, rng: Rng, now: number, cpi: number): BuyOffer {
+export function createAiOffer(owned: OwnedProperty, rng: Rng, now: number, ctx: MarketContext): BuyOffer {
   const portion = pick(rng, [0.25, 0.5, 0.5, 1]);
   const sharePercent = Math.max(0.1, Math.round(owned.ownership * portion * 10) / 10);
-  const value = (propertyValue(owned.poi, owned.upgrades, cpi) * sharePercent) / 100;
+  const value = (propertyValue(owned.poi, owned.upgrades, ctx) * sharePercent) / 100;
   const multiplier = randomBetween(rng, MARKET.offerMinMultiplier, MARKET.offerMaxMultiplier);
   return {
     id: uid('ofr'),

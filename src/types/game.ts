@@ -1,3 +1,5 @@
+import type { ExpansionState } from './expansion';
+
 export type PoiCategory =
   | 'cafe'
   | 'eatery'
@@ -16,7 +18,7 @@ export type PoiCategory =
 export type PoiSource = 'google' | 'osm' | 'sample';
 export type SkillId = 'landlord' | 'innovator' | 'accountant' | 'explorer' | 'tycoon';
 export type UpgradeId = 'wifi' | 'security' | 'furniture' | 'ads';
-export type TabId = 'buy' | 'portfolio' | 'market' | 'skills' | 'finance';
+export type TabId = 'buy' | 'assets' | 'markets' | 'life' | 'finance';
 /** Nguồn dữ liệu địa điểm: Google Places (khi có key) hoặc OpenStreetMap. */
 export type PoiProvider = 'google' | 'osm';
 /** Lớp ảnh bản đồ Google: đường phố hoặc vệ tinh có nhãn. */
@@ -124,6 +126,14 @@ export type TransactionKind =
   | 'levelup'
   | 'exchange'
   | 'birthday'
+  | 'bank'
+  | 'stock'
+  | 'tax'
+  | 'visa'
+  | 'corporation'
+  | 'education'
+  | 'family'
+  | 'social'
   | 'system';
 
 export interface Transaction {
@@ -243,6 +253,8 @@ export interface GameState {
   transactions: Transaction[];
   stats: GameStats;
   settings: GameSettings;
+  /** Hệ sinh thái mở rộng: Visa, Ngân hàng, Chứng khoán, Thuế, Tập đoàn, Đời sống. */
+  expansion: ExpansionState;
 }
 
 export interface CashFlow {

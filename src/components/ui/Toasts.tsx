@@ -3,10 +3,10 @@ import type { Toast } from '../../hooks/useGameEngine';
 import type { ToastTone } from '../../types/game';
 
 const STYLES: Record<ToastTone, { className: string; Icon: typeof Info }> = {
-  success: { className: 'border-emerald-500/40 text-emerald-200', Icon: CheckCircle2 },
-  error: { className: 'border-rose-500/40 text-rose-200', Icon: AlertCircle },
-  info: { className: 'border-sky-500/40 text-sky-200', Icon: Info },
-  gold: { className: 'border-amber-400/50 text-amber-200', Icon: Coins },
+  success: { className: 'text-profit', Icon: CheckCircle2 },
+  error: { className: 'text-loss', Icon: AlertCircle },
+  info: { className: 'text-accent', Icon: Info },
+  gold: { className: 'text-usd', Icon: Coins },
 };
 
 interface ToastsProps {
@@ -16,16 +16,16 @@ interface ToastsProps {
 
 export function Toasts({ toasts, onDismiss }: ToastsProps) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[5.75rem] z-[1200] flex flex-col items-center gap-2 px-4 lg:bottom-auto lg:left-auto lg:right-4 lg:top-[7.25rem] lg:w-[24rem] lg:items-end lg:px-0">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[4.5rem] z-[1200] flex flex-col items-center gap-2 px-4 lg:bottom-auto lg:left-auto lg:right-4 lg:top-[5rem] lg:w-[24rem] lg:items-end lg:px-0">
       {toasts.map((toast) => {
         const { className, Icon } = STYLES[toast.tone];
         return (
           <button
             key={toast.id}
             onClick={() => onDismiss(toast.id)}
-            className={`pointer-events-auto flex w-full max-w-md animate-slide-up items-start gap-2 rounded-xl border bg-slate-900/95 px-3 py-2.5 text-left text-sm font-medium shadow-xl backdrop-blur ${className}`}
+            className={`pointer-events-auto flex w-full max-w-md animate-slide-up items-start gap-2 rounded-md border border-line bg-surface px-3 py-2.5 text-left text-sm text-fg`}
           >
-            <Icon size={18} className="mt-0.5 shrink-0" />
+            <Icon size={17} className={`mt-0.5 shrink-0 ${className}`} />
             <span>{toast.message}</span>
           </button>
         );

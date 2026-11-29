@@ -120,7 +120,7 @@ export function LeafletMap({ center, radius, pins, selectedId, hoveredId, mapSty
       <Polygon
         positions={REGION_MASK}
         interactive={false}
-        pathOptions={{ color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#0b1220', fillOpacity: 0.45 }}
+        pathOptions={{ color: '#9CA3AF', weight: 1.5, dashArray: '6 6', fillColor: '#12151B', fillOpacity: 0.55 }}
       />
       <ViewController center={center} radius={radius} />
       <ClickHandler onMapClick={onMapClick} />
@@ -128,7 +128,7 @@ export function LeafletMap({ center, radius, pins, selectedId, hoveredId, mapSty
         center={[center.lat, center.lng]}
         radius={radius}
         interactive={false}
-        pathOptions={{ color: '#10b981', weight: 2, dashArray: '6 6', fillColor: '#10b981', fillOpacity: 0.07 }}
+        pathOptions={{ color: '#3B82F6', weight: 1.5, dashArray: '4 6', fillColor: '#3B82F6', fillOpacity: 0.05 }}
       />
       <RadarSweep center={center} radius={radius} />
       <Marker position={[center.lat, center.lng]} icon={stationIcon} interactive={false} zIndexOffset={1000} />

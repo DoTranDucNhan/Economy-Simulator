@@ -30,11 +30,11 @@ export function Dialog({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[1150] grid place-items-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onCancel} />
-      <div className="card relative w-full max-w-sm animate-slide-up bg-ink-900 p-5 text-center">
-        {icon && <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white/5">{icon}</div>}
+      <div className="absolute inset-0 bg-black/70" onClick={onCancel} />
+      <div className="card relative w-full max-w-sm animate-slide-up bg-surface p-5 text-center">
+        {icon && <div className="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-lg bg-inset">{icon}</div>}
         <h2 className="text-lg font-bold">{title}</h2>
-        <div className="mt-2 text-sm text-slate-300">{children}</div>
+        <div className="mt-2 text-sm text-fg">{children}</div>
         <div className="mt-5 flex gap-2">
           {onCancel && (
             <button className="btn-ghost flex-1" onClick={onCancel}>

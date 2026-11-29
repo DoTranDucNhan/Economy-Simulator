@@ -50,12 +50,12 @@ export function ExchangeModal({ macro, player, onBuyUsd, onSellUsd, onClose }: E
   return (
     <Modal title="Quy đổi ngoại tệ" icon={<UsdBillSvg size={34} />} onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-slate-900 p-4">
+        <div className="rounded-lg border border-line bg-surface p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <span className="label">Tỉ giá USD/VNĐ hôm nay</span>
-              <div className="num mt-1 text-2xl text-amber-200">{formatVnd(macro.usdRate)}</div>
-              <div className={`mt-1 flex items-center gap-1 text-xs font-semibold ${change >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <div className="num mt-1 text-2xl text-usd">{formatVnd(macro.usdRate)}</div>
+              <div className={`mt-1 flex items-center gap-1 text-xs font-semibold ${change >= 0 ? 'text-profit' : 'text-loss'}`}>
                 {change >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 {change >= 0 ? '+' : ''}
                 {formatPercent(change * 100, 2)} so với hôm qua
@@ -63,12 +63,12 @@ export function ExchangeModal({ macro, player, onBuyUsd, onSellUsd, onClose }: E
             </div>
             <div className="text-right">
               <Sparkline values={macro.rateHistory} width={130} height={44} />
-              <div className="text-[10px] text-slate-500">7 ngày gần nhất</div>
+              <div className="text-[10px] text-muted">7 ngày gần nhất</div>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/60 p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-inset p-1">
           {(['buy', 'sell'] as Mode[]).map((item) => (
             <button
               key={item}
@@ -76,7 +76,7 @@ export function ExchangeModal({ macro, player, onBuyUsd, onSellUsd, onClose }: E
                 setMode(item);
                 setAmount('');
               }}
-              className={`rounded-lg py-2 text-sm font-semibold transition ${mode === item ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`rounded-lg py-2 text-sm font-semibold transition ${mode === item ? 'bg-accent text-fg' : 'text-muted hover:text-fg'}`}
             >
               <span className="flex items-center justify-center gap-2">
                 {item === 'buy' ? <VndBillSvg size={20} /> : <UsdBillSvg size={20} />}
@@ -87,11 +87,11 @@ export function ExchangeModal({ macro, player, onBuyUsd, onSellUsd, onClose }: E
         </div>
 
         <div className="space-y-2">
-          <div className="flex justify-between text-xs text-slate-400">
+          <div className="flex justify-between text-xs text-muted">
             <span>{mode === 'buy' ? 'Số VNĐ muốn đổi' : 'Số USD muốn bán'}</span>
             <span className="num">Số dư: {mode === 'buy' ? formatVnd(player.cash, true) : formatUsd(player.usd, true)}</span>
           </div>
-          <div className="flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-950/60 px-3">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-inset px-3">
             {mode === 'buy' ? <VndBillSvg size={26} /> : <UsdBillSvg size={26} />}
             <input
               inputMode="decimal"
@@ -110,27 +110,27 @@ export function ExchangeModal({ macro, player, onBuyUsd, onSellUsd, onClose }: E
           </div>
         </div>
 
-        <div className="flex items-center justify-center text-slate-500">
+        <div className="flex items-center justify-center text-muted">
           <ArrowDownUp size={18} />
         </div>
 
-        <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3 text-sm">
+        <div className="rounded-lg border border-line bg-inset p-3 text-sm">
           <div className="flex justify-between">
-            <span className="flex items-center gap-2 text-slate-400">
+            <span className="flex items-center gap-2 text-muted">
               {mode === 'buy' ? <UsdBillSvg size={20} /> : <VndBillSvg size={20} />} Bạn nhận được
             </span>
-            <span className="num text-emerald-300">{mode === 'buy' ? formatUsd(Math.floor(receive * 100) / 100, true) : formatVnd(receive)}</span>
+            <span className="num text-profit">{mode === 'buy' ? formatUsd(Math.floor(receive * 100) / 100, true) : formatVnd(receive)}</span>
           </div>
           <div className="mt-1 flex justify-between text-xs">
-            <span className="text-slate-500">Phí ngân hàng {formatPercent(EXCHANGE.feeRate * 100)}</span>
-            <span className="num text-rose-300">{mode === 'buy' ? formatUsd(fee, true) : formatVnd(fee)}</span>
+            <span className="text-muted">Phí ngân hàng {formatPercent(EXCHANGE.feeRate * 100)}</span>
+            <span className="num text-loss">{mode === 'buy' ? formatUsd(fee, true) : formatVnd(fee)}</span>
           </div>
         </div>
 
         <button className="btn-gold w-full py-3" disabled={invalid} onClick={submit}>
           {value > balance ? 'Vượt quá số dư' : mode === 'buy' ? 'Xác nhận mua USD' : 'Xác nhận bán USD'}
         </button>
-        <p className="text-center text-[11px] text-slate-500">
+        <p className="text-center text-[11px] text-muted">
           USD giữ giá khi VNĐ mất sức mua vì lạm phát ({formatPercent(macro.inflationRate * 100)}/năm). Tỉ giá cập nhật mỗi ngày game.
         </p>
       </div>

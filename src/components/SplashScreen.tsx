@@ -3,6 +3,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { TIME } from '../config/balance';
 import { DEFAULT_PROFILE_INPUT, EDUCATION_OPTIONS, GENDER_LABELS, MARITAL_LABELS, PROFILE, PROVINCES } from '../config/profile';
 import { netWorth } from '../engine/economy';
+import { marketContext } from '../engine/expansionEngine';
 import { ageAt } from '../engine/profile';
 import type { Education, GameState, Gender, MaritalStatus, NewProfileInput } from '../types/game';
 import { formatGameDate, formatVnd } from '../utils/format';
@@ -47,26 +48,24 @@ export function SplashScreen({ savedGame, onContinue, onCreate }: SplashScreenPr
   const status = [...STATUS_STEPS].reverse().find((item) => progress >= item.at)?.text ?? '';
 
   return (
-    <div className="splash-bg relative min-h-full overflow-y-auto">
-      <div className="splash-grid pointer-events-none absolute inset-0" />
+    <div className="relative min-h-full overflow-y-auto bg-app">
       <div className="relative mx-auto flex min-h-full max-w-xl flex-col items-center justify-center gap-6 px-4 py-10">
         <div className="text-center">
-          <LandlordLogo size={120} className="mx-auto mb-3 animate-glow drop-shadow-[0_0_28px_rgba(245,184,61,0.45)]" />
-          <h1 className="gold-glow text-4xl font-extrabold tracking-[0.18em] sm:text-5xl">LANDLORD</h1>
-          <h1 className="gold-glow text-4xl font-extrabold tracking-[0.18em] sm:text-5xl">EMPIRE</h1>
-          <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-slate-400">
+          <LandlordLogo size={72} className="mx-auto mb-4" />
+          <h1 className="text-3xl font-bold tracking-[0.12em] text-fg sm:text-4xl">LANDLORD EMPIRE</h1>
+          <p className="mt-2 flex items-center justify-center gap-1.5 text-sm text-muted">
             <MapPinned size={14} /> Đế chế bất động sản TP. Hồ Chí Minh
           </p>
         </div>
 
         <div className="w-full max-w-sm">
-          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-1.5 overflow-hidden rounded bg-line">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-500 via-yellow-300 to-amber-500 shadow-[0_0_12px_rgba(245,184,61,0.7)]"
+              className="h-full bg-accent"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <div className="mt-2 flex justify-between text-xs text-slate-400">
+          <div className="mt-2 flex justify-between text-xs text-muted">
             <span className="flex items-center gap-1.5">
               {!loaded && <Loader2 size={12} className="animate-spin" />}
               {status}
@@ -85,7 +84,7 @@ export function SplashScreen({ savedGame, onContinue, onCreate }: SplashScreenPr
 
       <Dialog
         open={confirmNew}
-        icon={<UserPlus className="text-rose-400" />}
+        icon={<UserPlus className="text-loss" />}
         title="Tạo nhân vật mới?"
         confirmLabel="Tạo mới"
         tone="danger"
@@ -109,16 +108,16 @@ function ContinueCard({ savedGame, onContinue, onNew }: { savedGame: GameState; 
         <Avatar src={profile.avatar} size={56} />
         <div className="min-w-0">
           <div className="truncate text-lg font-bold">{profile.fullName}</div>
-          <div className="text-xs text-slate-400">
+          <div className="text-xs text-muted">
             {profile.age} tuổi · Cấp {player.level} · {formatGameDate(clock.gameTime)}
           </div>
-          <div className="num mt-0.5 text-sm text-sky-300">{formatVnd(netWorth(savedGame), true)}</div>
+          <div className="num mt-0.5 text-sm text-fg">{formatVnd(netWorth(savedGame, marketContext(savedGame)), true)}</div>
         </div>
       </div>
       <button className="btn-gold mt-4 w-full py-3 text-base tracking-wide" onClick={onContinue}>
         <Play size={18} /> TIẾP TỤC
       </button>
-      <button className="mt-2 w-full text-center text-xs text-slate-400 hover:text-slate-200" onClick={onNew}>
+      <button className="mt-2 w-full text-center text-xs text-muted hover:text-fg" onClick={onNew}>
         Tạo nhân vật mới
       </button>
     </div>
@@ -165,14 +164,14 @@ function CharacterForm({ onCreate, onCancel }: { onCreate: (input: NewProfileInp
   return (
     <form onSubmit={onSubmit} className="card w-full animate-slide-up space-y-4 p-5">
       <div className="flex items-center gap-2">
-        <Sparkles size={18} className="text-amber-300" />
+        <Sparkles size={18} className="text-usd" />
         <h2 className="font-bold">Tạo hồ sơ doanh nhân</h2>
       </div>
 
       <div className="flex items-center gap-4">
         <div className="relative">
           <Avatar src={form.avatar} size={72} />
-          <label className="absolute -bottom-1 -right-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full bg-amber-400 text-slate-950 shadow" title="Tải ảnh lên">
+          <label className="absolute -bottom-1 -right-1 grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-line bg-surface text-fg" title="Tải ảnh lên">
             <ImagePlus size={14} />
             <input type="file" accept="image/*" className="hidden" onChange={onUpload} />
           </label>
@@ -208,13 +207,13 @@ function CharacterForm({ onCreate, onCancel }: { onCreate: (input: NewProfileInp
       </Field>
 
       <Field label="Giới tính">
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-950/60 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-lg bg-inset p-1">
           {(Object.keys(GENDER_LABELS) as Gender[]).map((gender) => (
             <button
               key={gender}
               type="button"
               onClick={() => update('gender', gender)}
-              className={`rounded-lg py-1.5 text-sm font-semibold transition ${form.gender === gender ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`rounded-lg py-1.5 text-sm font-semibold transition ${form.gender === gender ? 'bg-accent text-fg' : 'text-muted hover:text-fg'}`}
             >
               {GENDER_LABELS[gender]}
             </button>
@@ -245,16 +244,16 @@ function CharacterForm({ onCreate, onCancel }: { onCreate: (input: NewProfileInp
             ))}
           </select>
         </Field>
-        <div className="flex items-end text-[11px] text-slate-500">Học vấn cao giúp điểm tín dụng khởi đầu tốt hơn.</div>
+        <div className="flex items-end text-[11px] text-muted">Học vấn cao giúp điểm tín dụng khởi đầu tốt hơn.</div>
       </div>
 
-      {error && <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs text-rose-300">{error}</p>}
+      {error && <p className="rounded-lg bg-loss/10 px-3 py-2 text-xs text-loss">{error}</p>}
 
       <button type="submit" className="btn-gold w-full py-3 text-base tracking-wide">
         <Crown size={18} /> BẮT ĐẦU ĐẾ CHẾ
       </button>
       {onCancel && (
-        <button type="button" className="w-full text-center text-xs text-slate-400 hover:text-slate-200" onClick={onCancel}>
+        <button type="button" className="w-full text-center text-xs text-muted hover:text-fg" onClick={onCancel}>
           Quay lại save hiện tại
         </button>
       )}

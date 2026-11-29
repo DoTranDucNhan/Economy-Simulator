@@ -12,75 +12,75 @@
   }
 
   body {
-    @apply bg-[#070B14] font-sans text-slate-100 antialiased;
+    @apply bg-app font-sans text-fg antialiased;
     -webkit-tap-highlight-color: transparent;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #1e293b transparent;
+    scrollbar-color: #2a313e transparent;
   }
 }
 
 @layer components {
-  /* Khối kính tối dùng cho mọi card lớn. */
+  /* Khối bề mặt phẳng: nền #1A1F28, viền mảnh #2A313E. */
   .card {
-    @apply rounded-2xl border border-slate-800/80 bg-slate-900/80 shadow-xl shadow-black/30 backdrop-blur;
+    @apply rounded-lg border border-line bg-surface;
   }
 
   .glass {
-    @apply border border-white/15 bg-white/10 shadow-xl shadow-black/30 backdrop-blur-md;
+    @apply border border-line bg-surface;
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition
-      active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors
+      disabled:cursor-not-allowed disabled:opacity-40;
   }
 
   .btn-primary {
-    @apply btn bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 shadow-lg shadow-emerald-500/20 hover:from-emerald-400 hover:to-teal-400;
+    @apply btn bg-accent text-fg hover:bg-accent-hover;
   }
 
   .btn-gold {
-    @apply btn bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-300 hover:to-yellow-400;
+    @apply btn bg-accent text-fg hover:bg-accent-hover;
   }
 
   .btn-danger {
-    @apply btn bg-rose-500/90 text-white hover:bg-rose-500;
+    @apply btn border border-loss/50 bg-transparent text-loss hover:bg-loss/10;
   }
 
   .btn-ghost {
-    @apply btn border border-slate-700/60 bg-slate-800/60 text-slate-200 hover:bg-slate-700/60;
+    @apply btn border border-line bg-inset text-fg hover:border-subtle;
   }
 
   .chip {
-    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold;
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold;
   }
 
   .label {
-    @apply text-[10px] font-semibold uppercase tracking-wider text-slate-400;
+    @apply text-[11px] font-semibold uppercase tracking-wide text-muted;
   }
 
-  /* Số tiền & chỉ số. */
+  /* Số liệu: cùng font Arial, chỉ dùng chữ số đều độ rộng để thẳng hàng. */
   .num {
-    @apply font-mono font-bold tabular-nums;
+    @apply font-semibold tabular-nums;
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-700/70 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 outline-none
-      transition placeholder:text-slate-500 focus:border-emerald-400/70 focus:ring-2 focus:ring-emerald-400/20;
+    @apply w-full rounded-md border border-line bg-inset px-3 py-2 text-sm text-fg outline-none transition-colors
+      placeholder:text-subtle focus:border-accent;
   }
 
   .range {
-    @apply h-2 w-full cursor-pointer appearance-none rounded-full bg-slate-700;
+    @apply h-1.5 w-full cursor-pointer appearance-none rounded bg-line;
   }
 
   .range::-webkit-slider-thumb {
-    @apply h-5 w-5 appearance-none rounded-full border-2 border-slate-950 bg-emerald-400 shadow;
+    @apply h-4 w-4 appearance-none rounded-full border-2 border-surface bg-accent;
   }
 
   .range::-moz-range-thumb {
-    @apply h-5 w-5 rounded-full border-2 border-slate-950 bg-emerald-400;
+    @apply h-4 w-4 rounded-full border-2 border-surface bg-accent;
   }
 
   .no-scrollbar {
@@ -92,71 +92,28 @@
   }
 }
 
-/* ------------------------------ Màn hình chờ ------------------------------ */
-
-.splash-bg {
-  background:
-    radial-gradient(circle at 50% 30%, rgba(245, 184, 61, 0.12), transparent 45%),
-    linear-gradient(180deg, #070b14 0%, #0f172a 100%);
-}
-
-.splash-grid {
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(circle at 50% 40%, black 30%, transparent 75%);
-}
-
-.gold-glow {
-  background: linear-gradient(180deg, #fde68a 0%, #f5b83d 55%, #b45309 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 18px rgba(245, 184, 61, 0.45));
-}
-
 /* ---------------------------- Radar trên bản đồ ---------------------------- */
 
 .radar-sweep {
   border-radius: 9999px;
-  background: conic-gradient(from 0deg, rgba(16, 185, 129, 0) 0deg, rgba(16, 185, 129, 0) 300deg, rgba(16, 185, 129, 0.35) 360deg);
-  animation: radar-spin 4s linear infinite;
+  background: conic-gradient(from 0deg, rgba(59, 130, 246, 0) 0deg, rgba(59, 130, 246, 0) 320deg, rgba(59, 130, 246, 0.18) 360deg);
+  animation: radar-spin 6s linear infinite;
   pointer-events: none;
 }
 
 .station-pin {
-  position: relative;
-  width: 22px;
-  height: 22px;
-}
-
-.station-pin::before,
-.station-pin::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  width: 18px;
+  height: 18px;
   border-radius: 9999px;
+  background: #3b82f6;
+  border: 3px solid #e5e7eb;
 }
 
-.station-pin::before {
-  background: #10b981;
-  border: 3px solid #fff;
-  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35);
-}
-
-.station-pin::after {
-  background: rgba(16, 185, 129, 0.45);
-  animation: station-pulse 1.8s ease-out infinite;
-  z-index: -1;
-}
-
-/* Ghim SVG (MapPinSvg) – màu theo phân hạng, xanh lá ✓ khi đã sở hữu. */
+/* Ghim SVG (MapPinSvg): không glow, chỉ phóng nhẹ khi hover/chọn. */
 .map-pin {
   transform-origin: 50% 91%;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  transition: transform 0.15s ease;
   cursor: pointer;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
 }
 
 .map-pin svg {
@@ -164,29 +121,18 @@
 }
 
 .map-pin.is-pending {
-  animation: pin-pending 1.4s ease-in-out infinite;
+  opacity: 0.75;
 }
 
 .map-pin.is-soldout {
-  opacity: 0.45;
-  filter: grayscale(0.7);
+  opacity: 0.4;
+  filter: grayscale(1);
 }
 
 .map-pin:hover,
 .map-pin.is-hover,
 .map-pin.is-selected {
-  transform: scale(1.3);
-  filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.85));
-}
-
-@keyframes pin-pending {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.4));
-  }
-  50% {
-    filter: drop-shadow(0 0 9px rgba(245, 158, 11, 0.95));
-  }
+  transform: scale(1.25);
 }
 
 @keyframes radar-spin {
@@ -195,19 +141,8 @@
   }
 }
 
-@keyframes station-pulse {
-  from {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  to {
-    transform: scale(3.2);
-    opacity: 0;
-  }
-}
-
 .leaflet-container {
-  background: #0f172a;
+  background: #12151b;
   font-family: inherit;
 }
 
@@ -217,7 +152,8 @@
 }
 
 .leaflet-tooltip.poi-tooltip {
-  @apply rounded-lg border-0 bg-slate-900 px-2 py-1 text-xs font-semibold text-white shadow-lg;
+  @apply rounded border border-line bg-surface px-2 py-1 text-xs font-semibold text-fg;
+  box-shadow: none;
 }
 
 .leaflet-tooltip.poi-tooltip::before {

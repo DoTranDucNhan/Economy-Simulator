@@ -15,7 +15,7 @@ interface AvatarProps {
 
 export function Avatar({ src, size = 40, className = '' }: AvatarProps) {
   return (
-    <div className={`shrink-0 overflow-hidden rounded-full bg-slate-800 ring-2 ring-white/15 ${className}`} style={{ width: size, height: size }}>
+    <div className={`shrink-0 overflow-hidden rounded-full bg-inset ${className}`} style={{ width: size, height: size }}>
       <img src={resolveAvatarSrc(src)} alt="Avatar" className="h-full w-full object-cover" draggable={false} />
     </div>
   );
@@ -39,13 +39,13 @@ export function AvatarPresetGrid({ value, onChange }: AvatarPickerProps) {
             type="button"
             title={preset.label}
             onClick={() => onChange(preset.src)}
-            className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 transition ${
-              active ? 'border-amber-400/70 bg-amber-400/10' : 'border-transparent hover:bg-white/5'
+            className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 transition ${
+              active ? 'border-accent bg-inset' : 'border-transparent hover:bg-inset'
             }`}
             aria-label={`Chọn avatar ${preset.label}`}
           >
-            <Avatar src={preset.src} size={40} className={active ? 'ring-amber-400' : ''} />
-            <span className="w-full truncate text-center text-[10px] text-slate-400">{preset.label}</span>
+            <Avatar src={preset.src} size={40} />
+            <span className="w-full truncate text-center text-[10px] text-muted">{preset.label}</span>
           </button>
         );
       })}
