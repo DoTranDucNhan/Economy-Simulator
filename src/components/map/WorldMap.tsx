@@ -1,4 +1,4 @@
-import { Info, Loader2, LocateFixed, Map as MapIcon, Radar, RefreshCw, Satellite, Search } from 'lucide-react';
+import { Earth, Info, Loader2, LocateFixed, Map as MapIcon, Radar, RefreshCw, Satellite, Search, Stamp } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { TIER_STYLES, type CategoryTier } from '../../config/balance';
 import { MapPinSvg } from '../icons/GameSvgs';
@@ -7,6 +7,7 @@ import { MAP_TILES, geocodeAddress, mapConfig } from '../../services/mapService'
 import type { LatLng, MapStyle, OwnedProperty, PropertyPOI } from '../../types/game';
 import { formatDistance } from '../../utils/format';
 import { GooglePlacesBridge } from './GooglePlacesBridge';
+import type { SeaTab } from './SeaRegionModal';
 import { LeafletMap } from './LeafletMap';
 import { MAX_PINS, PIN_STATUS_LABELS, TIER_PINS, buildPins, type MapPin, type TierFilter } from './pins';
 
@@ -31,6 +32,7 @@ interface WorldMapProps {
   onRefresh: () => void;
   onProviderReady: () => void;
   onProviderFailed: () => void;
+  onOpenSea: (tab: SeaTab) => void;
 }
 
 export function WorldMap(props: WorldMapProps) {
@@ -88,6 +90,14 @@ export function WorldMap(props: WorldMapProps) {
           {searching && <Loader2 size={16} className="animate-spin text-emerald-400" />}
         </div>
         {searchError && <p className="mt-1 rounded-lg bg-rose-500/90 px-2 py-1 text-xs">{searchError}</p>}
+        <div className="mt-2 flex gap-2">
+          <button type="button" onClick={() => props.onOpenSea('map')} className="glass flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-cyan-100 hover:bg-white/20">
+            <Earth size={14} className="text-cyan-300" /> Đông Nam Á
+          </button>
+          <button type="button" onClick={() => props.onOpenSea('embassy')} className="glass flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-white/20">
+            <Stamp size={14} className="text-amber-300" /> Visa & Hộ chiếu
+          </button>
+        </div>
       </form>
 
       <div className="absolute right-3 top-3 z-[500] flex flex-col gap-2">

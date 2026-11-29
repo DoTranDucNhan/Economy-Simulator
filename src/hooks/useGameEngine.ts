@@ -3,6 +3,8 @@ import { SKILL_EFFECTS, TIME } from '../config/balance';
 import { DEFAULT_PROFILE_INPUT } from '../config/profile';
 import { REGION_NAME } from '../config/region';
 import * as actions from '../engine/actions';
+import * as expansion from '../engine/expansionActions';
+import { marketContext } from '../engine/expansionEngine';
 import { playSound, setSoundEnabled } from '../engine/audio';
 import { distanceMeters, moveCost, netWorth, portfolioCashFlow, vaultCapacity } from '../engine/economy';
 import { reputationTitle } from '../engine/profile';
@@ -20,10 +22,12 @@ import type {
   PoiSource,
   ProfilePatch,
   PropertyPOI,
+  Rng,
   SkillId,
   ToastTone,
   UpgradeId,
 } from '../types/game';
+import type { CorpEmblem, CountryId, CourseId, Currency, ExecutiveRole, Lifestyle, StockId, VisaType } from '../types/expansion';
 import { isInServiceArea } from '../utils/geo';
 
 export interface Toast {
@@ -225,6 +229,24 @@ export function useGameEngine() {
       setSound: (sound: boolean) => updateSettings({ sound }),
       toggleMapStyle: () =>
         updateSettings({ mapStyle: stateRef.current.settings.mapStyle === 'roadmap' ? 'satellite' : 'roadmap' }),
+      /* ---- Hệ sinh thái mở rộng ---- */
+      applyVisa: (country: CountryId, type: VisaType) => commit((s) => expansion.applyVisa(s, country, type, Math.random as Rng)),
+      openDeposit: (currency: Currency, amount: number, termDays: number) => commit((s) => expansion.openDeposit(s, currency, amount, termDays)),
+      withdrawDeposit: (id: string) => commit((s) => expansion.withdrawDeposit(s, id)),
+      takeLoan: (amount: number, months: number) => commit((s) => expansion.takeLoan(s, amount, months)),
+      repayLoan: (id: string) => commit((s) => expansion.repayLoan(s, id)),
+      buyStock: (id: StockId, lots: number) => commit((s) => expansion.buyStock(s, id, lots)),
+      sellStock: (id: StockId, shares: number) => commit((s) => expansion.sellStock(s, id, shares)),
+      payTax: (id: string) => commit((s) => expansion.payTax(s, id)),
+      foundCorporation: (name: string, emblem: CorpEmblem) => commit((s) => expansion.foundCorporation(s, name, emblem)),
+      toggleExecutive: (role: ExecutiveRole) => commit((s) => expansion.toggleExecutive(s, role)),
+      enrollCourse: (id: CourseId) => commit((s) => expansion.enrollCourse(s, id)),
+      advanceRelationship: () => commit((s) => expansion.advanceRelationship(s, Math.random)),
+      haveChild: () => commit((s) => expansion.haveChild(s, Math.random)),
+      setLifestyle: (lifestyle: Lifestyle) => commit((s) => expansion.setLifestyle(s, lifestyle)),
+      sendChildAbroad: (id: string) => commit((s) => expansion.sendChildAbroad(s, id)),
+      publishPost: (text: string) => commit((s) => expansion.publishPost(s, text, Math.random)),
+      donateCharity: () => commit((s) => expansion.donateCharity(s)),
       exportSave: () => downloadSave(stateRef.current),
       importSave: (text: string) => {
         try {
@@ -253,9 +275,11 @@ export function useGameEngine() {
 
   const derived = useMemo(() => {
     const gameTime = state.clock.gameTime;
-    const cashFlow = portfolioCashFlow(state.properties, state.player.skills, gameTime, state.macro.cpi);
-    const worth = netWorth(state);
+    const ctx = marketContext(state);
+    const cashFlow = portfolioCashFlow(state.properties, state.player.skills, gameTime, ctx);
+    const worth = netWorth(state, ctx);
     return {
+      ctx,
       cashFlow,
       netWorth: worth,
       radius,

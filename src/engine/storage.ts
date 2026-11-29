@@ -3,6 +3,7 @@ import { DEFAULT_PROFILE_INPUT } from '../config/profile';
 import type { GameState } from '../types/game';
 import { isInServiceArea } from '../utils/geo';
 import { createInitialState } from './actions';
+import { mergeExpansion } from './expansionEngine';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -16,7 +17,7 @@ export function normalizeSave(raw: unknown, now = Date.now()): GameState {
   const data = raw as unknown as GameState;
   const player = data.player;
   const position = player.position && isInServiceArea(player.position) ? player.position : base.player.position;
-  return {
+  const merged: GameState = {
     ...base,
     ...data,
     version: SAVE_VERSION,
@@ -32,6 +33,7 @@ export function normalizeSave(raw: unknown, now = Date.now()): GameState {
     stats: { ...base.stats, ...data.stats },
     settings: { ...base.settings, ...data.settings },
   };
+  return { ...merged, expansion: mergeExpansion(data.expansion, merged.profile, merged.clock.gameTime) };
 }
 
 export function loadGame(): GameState | null {

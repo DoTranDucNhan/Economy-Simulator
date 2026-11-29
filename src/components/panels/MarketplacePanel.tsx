@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { CATEGORIES, TIER_STYLES } from '../../config/balance';
 import { playerBidAmount, projectedCashFlow, propertyValue, realSecondsFor } from '../../engine/economy';
 import type { BuyOffer, MarketListing, PlayerState } from '../../types/game';
+import type { MarketContext } from '../../types/expansion';
 import { formatDuration, formatPercent, formatVnd, formatVndSigned } from '../../utils/format';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { EmptyState } from '../ui/Stat';
@@ -13,7 +14,7 @@ interface MarketplacePanelProps {
   player: PlayerState;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   onBid: (listingId: string) => void;
   onAcceptOffer: (offerId: string) => void;
   onRejectOffer: (offerId: string) => void;
@@ -22,7 +23,7 @@ interface MarketplacePanelProps {
 type MarketTab = 'auctions' | 'mine' | 'offers';
 const ENDING_SOON_SEC = 30;
 
-export function MarketplacePanel({ listings, offers, player, now, speed, cpi, onBid, onAcceptOffer, onRejectOffer }: MarketplacePanelProps) {
+export function MarketplacePanel({ listings, offers, player, now, speed, ctx, onBid, onAcceptOffer, onRejectOffer }: MarketplacePanelProps) {
   const [tab, setTab] = useState<MarketTab>('auctions');
   const auctions = listings.filter((listing) => !listing.isPlayerListing).sort((a, b) => a.endsAt - b.endsAt);
   const mine = listings.filter((listing) => listing.isPlayerListing);
@@ -32,7 +33,7 @@ export function MarketplacePanel({ listings, offers, player, now, speed, cpi, on
     { id: 'mine', label: 'Phiên của tôi', count: mine.length, alert: 0 },
     { id: 'offers', label: 'Đề nghị mua', count: offers.length, alert: offers.length },
   ];
-  const cardProps = { player, now, speed, cpi };
+  const cardProps = { player, now, speed, ctx };
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
@@ -96,15 +97,15 @@ interface ListingCardProps {
   player: PlayerState;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   onBid?: () => void;
 }
 
-function ListingCard({ listing, player, now, speed, cpi, onBid }: ListingCardProps) {
+function ListingCard({ listing, player, now, speed, ctx, onBid }: ListingCardProps) {
   const remaining = realSecondsFor(listing.endsAt - now, speed);
-  const value = (propertyValue(listing.poi, listing.upgrades, cpi) * listing.sharePercent) / 100;
+  const value = (propertyValue(listing.poi, listing.upgrades, ctx) * listing.sharePercent) / 100;
   const ratio = listing.currentBid / value;
-  const flow = projectedCashFlow(listing.poi, listing.sharePercent, listing.upgrades, player.skills, cpi);
+  const flow = projectedCashFlow(listing.poi, listing.sharePercent, listing.upgrades, player.skills, ctx);
   const nextBid = playerBidAmount(listing);
   const leading = listing.leader === 'player';
   const endingSoon = remaining < ENDING_SOON_SEC;

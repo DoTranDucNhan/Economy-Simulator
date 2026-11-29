@@ -1,4 +1,4 @@
-import { Briefcase, Gavel, Map as MapIcon, PieChart, Sparkles, type LucideIcon } from 'lucide-react';
+import { Briefcase, ChartCandlestick, Heart, Map as MapIcon, PieChart, type LucideIcon } from 'lucide-react';
 import type { TabId } from '../../types/game';
 
 interface BottomNavProps {
@@ -9,9 +9,9 @@ interface BottomNavProps {
 
 const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
   { id: 'buy', label: 'Bản đồ', Icon: MapIcon },
-  { id: 'portfolio', label: 'Danh mục', Icon: Briefcase },
-  { id: 'market', label: 'Sàn GD', Icon: Gavel },
-  { id: 'skills', label: 'Kỹ năng', Icon: Sparkles },
+  { id: 'assets', label: 'Tài sản', Icon: Briefcase },
+  { id: 'markets', label: 'Thị trường', Icon: ChartCandlestick },
+  { id: 'life', label: 'Đời sống', Icon: Heart },
   { id: 'finance', label: 'Tài chính', Icon: PieChart },
 ];
 

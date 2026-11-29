@@ -3,6 +3,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { TIME } from '../config/balance';
 import { DEFAULT_PROFILE_INPUT, EDUCATION_OPTIONS, GENDER_LABELS, MARITAL_LABELS, PROFILE, PROVINCES } from '../config/profile';
 import { netWorth } from '../engine/economy';
+import { marketContext } from '../engine/expansionEngine';
 import { ageAt } from '../engine/profile';
 import type { Education, GameState, Gender, MaritalStatus, NewProfileInput } from '../types/game';
 import { formatGameDate, formatVnd } from '../utils/format';
@@ -112,7 +113,7 @@ function ContinueCard({ savedGame, onContinue, onNew }: { savedGame: GameState; 
           <div className="text-xs text-slate-400">
             {profile.age} tuổi · Cấp {player.level} · {formatGameDate(clock.gameTime)}
           </div>
-          <div className="num mt-0.5 text-sm text-sky-300">{formatVnd(netWorth(savedGame), true)}</div>
+          <div className="num mt-0.5 text-sm text-sky-300">{formatVnd(netWorth(savedGame, marketContext(savedGame)), true)}</div>
         </div>
       </div>
       <button className="btn-gold mt-4 w-full py-3 text-base tracking-wide" onClick={onContinue}>

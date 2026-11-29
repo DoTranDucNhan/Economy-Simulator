@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { CATEGORIES, TIER_STYLES, type CategoryTier } from '../../config/balance';
 import { availablePercent, distanceMeters, sharePrice } from '../../engine/economy';
 import type { LatLng, OwnedProperty, PropertyPOI } from '../../types/game';
+import type { MarketContext } from '../../types/expansion';
 import { formatDistance, formatPercent, formatVnd } from '../../utils/format';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { getPinStatus, matchesFilter, type TierFilter } from '../map/pins';
@@ -12,7 +13,7 @@ interface NearbyListProps {
   center: LatLng;
   properties: Record<string, OwnedProperty>;
   now: number;
-  cpi: number;
+  ctx: MarketContext;
   loading: boolean;
   selectedId: string | null;
   filter: TierFilter;
@@ -29,7 +30,7 @@ const STATUS_BADGES = {
 };
 
 export function NearbyList(props: NearbyListProps) {
-  const { pois, center, properties, now, cpi, loading, selectedId, filter } = props;
+  const { pois, center, properties, now, ctx, loading, selectedId, filter } = props;
   const [expanded, setExpanded] = useState(false);
 
   const counts = useMemo(() => {
@@ -130,7 +131,7 @@ export function NearbyList(props: NearbyListProps) {
                   </div>
                 </div>
                 <div className={`shrink-0 rounded-lg px-2 py-1 text-right ${tierStyle.bg}`}>
-                  <div className={`num text-xs ${tierStyle.text}`}>{formatVnd(sharePrice(poi, 1, cpi), true)}</div>
+                  <div className={`num text-xs ${tierStyle.text}`}>{formatVnd(sharePrice(poi, 1, ctx), true)}</div>
                   <div className="text-[9px] text-slate-400">/ 1%</div>
                 </div>
               </button>

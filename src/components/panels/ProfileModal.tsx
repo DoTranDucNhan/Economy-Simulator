@@ -11,6 +11,7 @@ import {
   IdCard,
   MapPin,
   Pencil,
+  Stamp,
   ShieldCheck,
   TrendingUp,
   User,
@@ -25,11 +26,14 @@ import type { Education, GameStats, MaritalStatus, PlayerProfile, PlayerState, P
 import { formatGameDate, formatVnd } from '../../utils/format';
 import { resizeImageToDataUrl } from '../../utils/image';
 import { Avatar, AvatarPresetGrid } from '../ui/Avatar';
+import { COUNTRY_MAP, VISA_TYPES } from '../../config/expansionData';
+import type { PassportState } from '../../types/expansion';
 import { RentVaultSvg } from '../icons/GameSvgs';
 import { IconBadge, KpiCard } from '../ui/KpiCard';
 import { Modal } from '../ui/Modal';
 
 interface ProfileModalProps {
+  passport: PassportState;
   profile: PlayerProfile;
   player: PlayerState;
   stats: GameStats;
@@ -59,6 +63,8 @@ export function ProfileModal(props: ProfileModalProps) {
             <KpiCard tone="amber" icon={Gavel} label="Thắng đấu giá" value={stats.auctionsWon} />
             <KpiCard tone="cyan" icon={CalendarDays} label="Ngày kinh doanh" value={daysInBusiness} />
           </div>
+
+          <PassportCard passport={props.passport} name={profile.fullName} />
 
           <section className="card p-4">
             <h3 className="mb-3 flex items-center gap-2 font-bold">
@@ -248,5 +254,41 @@ function InfoRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string
       <dt className="w-24 shrink-0 text-slate-400">{label}</dt>
       <dd className="min-w-0 flex-1 truncate font-semibold text-slate-100">{value}</dd>
     </div>
+  );
+}
+
+/** Hộ chiếu Việt Nam với các dấu visa đã được cấp. */
+function PassportCard({ passport, name }: { passport: PassportState; name: string }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-emerald-700/50 bg-gradient-to-br from-emerald-900/60 via-slate-900 to-slate-950 p-4 shadow-xl">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <div className="label text-emerald-200/80">Hộ chiếu · Cộng hoà XHCN Việt Nam</div>
+          <div className="font-bold">{name}</div>
+        </div>
+        <span className="chip bg-emerald-500/15 text-emerald-200">
+          Visa Score <span className="num">{passport.visaScore}</span>
+        </span>
+      </div>
+      {passport.stamps.length === 0 ? (
+        <p className="mt-3 text-xs text-slate-400">Chưa có dấu visa. Mở Bản đồ → Visa & Hộ chiếu để nộp hồ sơ.</p>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {passport.stamps.map((stamp, index) => (
+            <div
+              key={stamp.id}
+              className="rounded-xl border-2 border-dashed border-rose-400/60 px-2 py-1.5 text-center text-rose-200"
+              style={{ transform: `rotate(${(index % 3) * 3 - 3}deg)` }}
+            >
+              <Stamp size={14} className="mx-auto" />
+              <div className="text-[11px] font-extrabold uppercase">{COUNTRY_MAP[stamp.country].name}</div>
+              <div className="text-[10px]">
+                {VISA_TYPES[stamp.type].label} · {formatGameDate(stamp.issuedAt)}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

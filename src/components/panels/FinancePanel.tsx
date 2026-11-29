@@ -2,6 +2,13 @@ import {
   ArrowLeftRight,
   Building,
   Cake,
+  ChartCandlestick,
+  GraduationCap,
+  Heart,
+  Landmark,
+  Megaphone,
+  Receipt,
+  Stamp,
   Coins,
   Download,
   FileText,
@@ -30,6 +37,7 @@ import { CATEGORIES } from '../../config/balance';
 import { propertyCashFlow } from '../../engine/economy';
 import { rateChange } from '../../engine/macroEconomy';
 import type { CashFlow, GameState, PoiCategory, PoiProvider, TransactionKind } from '../../types/game';
+import type { MarketContext } from '../../types/expansion';
 import { formatGameDateTime, formatPercent, formatUsdSigned, formatVnd, formatVndSigned } from '../../utils/format';
 import { RentVaultSvg, UsdBillSvg, VndBillSvg } from '../icons/GameSvgs';
 import { Dialog } from '../ui/Dialog';
@@ -41,6 +49,7 @@ interface FinancePanelProps {
   state: GameState;
   cashFlow: CashFlow;
   netWorth: number;
+  ctx: MarketContext;
   poiProvider: PoiProvider;
   poiNote: string;
   onOpenExchange: () => void;
@@ -65,6 +74,14 @@ const KIND_UI: Record<TransactionKind, { label: string; icon: LucideIcon; tone: 
   levelup: { label: 'Lên cấp', icon: Star, tone: 'violet' },
   exchange: { label: 'Ngoại tệ', icon: ArrowLeftRight, tone: 'amber', media: <UsdBillSvg size={26} /> },
   birthday: { label: 'Sinh nhật', icon: Cake, tone: 'rose' },
+  bank: { label: 'Ngân hàng', icon: Landmark, tone: 'blue' },
+  stock: { label: 'Chứng khoán', icon: ChartCandlestick, tone: 'emerald' },
+  tax: { label: 'Thuế', icon: Receipt, tone: 'orange' },
+  visa: { label: 'Visa', icon: Stamp, tone: 'violet' },
+  corporation: { label: 'Tập đoàn', icon: Building, tone: 'amber' },
+  education: { label: 'Giáo dục', icon: GraduationCap, tone: 'sky' },
+  family: { label: 'Gia đình', icon: Heart, tone: 'rose' },
+  social: { label: 'Xã hội', icon: Megaphone, tone: 'purple' },
   system: { label: 'Hệ thống', icon: Settings, tone: 'slate' },
 };
 
@@ -80,11 +97,11 @@ export function FinancePanel(props: FinancePanelProps) {
   const byCategory = useMemo(() => {
     const totals = new Map<PoiCategory, number>();
     for (const owned of Object.values(state.properties)) {
-      const net = propertyCashFlow(owned, state.player.skills, now, macro.cpi).net;
+      const net = propertyCashFlow(owned, state.player.skills, now, props.ctx).net;
       totals.set(owned.poi.category, (totals.get(owned.poi.category) ?? 0) + net);
     }
     return [...totals.entries()].sort((a, b) => b[1] - a[1]);
-  }, [state.properties, state.player.skills, now, macro.cpi]);
+  }, [state.properties, state.player.skills, now, props.ctx]);
   const maxCategory = Math.max(1, ...byCategory.map(([, value]) => value));
 
   const history = state.transactions.filter((tx) =>

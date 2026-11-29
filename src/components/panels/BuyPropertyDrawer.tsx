@@ -14,6 +14,7 @@ import {
   usdFee,
 } from '../../engine/economy';
 import type { OwnedProperty, PlayerState, PropertyPOI } from '../../types/game';
+import type { MarketContext } from '../../types/expansion';
 import {
   clamp,
   formatDistance,
@@ -37,7 +38,7 @@ interface BuyPropertyDrawerProps {
   slotsFull: boolean;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   onBuy: (percent: number) => void;
   onSpeedUp: (propertyId: string) => void;
   onClose: () => void;
@@ -49,12 +50,12 @@ const QUICK_PERCENTS = [1, 10, 25, 50];
 const floorTenth = (value: number) => Math.floor(value * 10 + 1e-6) / 10;
 
 export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
-  const { poi, owned, player, distance, slotsFull, now, speed, cpi, onBuy, onSpeedUp, onClose } = props;
+  const { poi, owned, player, distance, slotsFull, now, speed, ctx, onBuy, onSpeedUp, onClose } = props;
   const config = CATEGORIES[poi.category];
   const tierStyle = TIER_STYLES[config.tier];
   const ownership = owned?.ownership ?? 0;
   const available = availablePercent(poi, ownership);
-  const pricePerPercent = sharePrice(poi, 1, cpi);
+  const pricePerPercent = sharePrice(poi, 1, ctx);
   const cashLimit = floorTenth(player.cash / pricePerPercent);
   const usdLimit = config.usdPerPercent > 0 ? floorTenth(player.usd / config.usdPerPercent) : Number.POSITIVE_INFINITY;
   const maxBuy = Math.min(available, cashLimit, usdLimit);
@@ -62,12 +63,12 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
   const [percent, setPercent] = useState(() => clamp(Math.min(10, maxBuy), ECONOMY.minPurchasePercent, Math.max(maxBuy, 0.1)));
   const safePercent = clamp(percent, ECONOMY.minPurchasePercent, Math.max(maxBuy, ECONOMY.minPurchasePercent));
 
-  const cost = Math.round(sharePrice(poi, safePercent, cpi));
+  const cost = Math.round(sharePrice(poi, safePercent, ctx));
   const usd = usdFee(poi, safePercent);
-  const flow = projectedCashFlow(poi, safePercent, owned?.upgrades ?? [], player.skills, cpi);
-  const fullRent = baseRentPerDay(poi, cpi);
+  const flow = projectedCashFlow(poi, safePercent, owned?.upgrades ?? [], player.skills, ctx);
+  const fullRent = baseRentPerDay(poi, ctx);
   const roi = roiDays(cost, flow.net);
-  const paperwork = paperworkMs(cost, cpi);
+  const paperwork = paperworkMs(cost, ctx.cpi);
   const pending = owned && now < owned.paperworkEndsAt;
   const remainingMs = owned ? owned.paperworkEndsAt - now : 0;
 
@@ -110,7 +111,7 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Giá trị 100%" icon={<VndBillSvg size={14} />} value={formatVnd(marketValue(poi, cpi), true)} hint={`${formatVnd(pricePerPercent, true)} / 1%`} />
+        <Stat label="Giá trị 100%" icon={<VndBillSvg size={14} />} value={formatVnd(marketValue(poi, ctx), true)} hint={`${formatVnd(pricePerPercent, true)} / 1%`} />
         <Stat label="Khách / ngày" icon={<Users size={11} />} value={formatNumber(poi.footTraffic)} hint="Lượt khách dự kiến" />
         <Stat label="Tiền thuê / ngày" icon={<TrendingUp size={11} />} value={formatVnd(fullRent, true)} tone="profit" hint="Với 100% cổ phần" />
         <Stat
@@ -122,7 +123,7 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
         />
       </div>
       <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-        <Clock size={11} /> Giá đã gồm lạm phát (CPI {cpi.toFixed(3)}) · 1 ngày game = 6 phút thực ở 1x
+        <Clock size={11} /> Giá đã gồm lạm phát (CPI {ctx.cpi.toFixed(3)}) · 1 ngày game = 6 phút thực ở 1x
       </p>
 
       <OwnershipBar player={ownership} ai={poi.aiOwnedPercent} />

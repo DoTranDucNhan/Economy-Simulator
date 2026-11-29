@@ -30,6 +30,7 @@ import {
   upgradeCost,
 } from '../../engine/economy';
 import type { CashFlow, OwnedProperty, PlayerState, UpgradeId } from '../../types/game';
+import type { MarketContext } from '../../types/expansion';
 import { formatDuration, formatGameDate, formatGameDuration, formatPercent, formatUsd, formatVnd, formatVndSigned } from '../../utils/format';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { RentVaultSvg } from '../icons/GameSvgs';
@@ -48,7 +49,7 @@ interface PortfolioPanelProps {
   maxProperties: number;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   onBuyMore: (owned: OwnedProperty) => void;
   onSpeedUp: (id: string) => void;
   onUpgrade: (id: string, upgradeId: UpgradeId) => void;
@@ -58,18 +59,18 @@ interface PortfolioPanelProps {
 }
 
 export function PortfolioPanel(props: PortfolioPanelProps) {
-  const { properties, player, cashFlow, maxProperties, now, speed, cpi } = props;
+  const { properties, player, cashFlow, maxProperties, now, speed, ctx } = props;
   const [selected, setSelected] = useState<{ id: string; section: DetailSection } | null>(null);
   const list = useMemo(
-    () => Object.values(properties).sort((a, b) => holdingValue(b, cpi) - holdingValue(a, cpi)),
-    [properties, cpi],
+    () => Object.values(properties).sort((a, b) => holdingValue(b, ctx) - holdingValue(a, ctx)),
+    [properties, ctx],
   );
   const selectedOwned = selected ? properties[selected.id] : undefined;
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 p-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard tone="sky" icon={Briefcase} label="Giá trị danh mục" value={formatVnd(portfolioValue(properties, cpi), true)} hint="Theo giá thị trường (CPI)" />
+        <KpiCard tone="sky" icon={Briefcase} label="Giá trị danh mục" value={formatVnd(portfolioValue(properties, ctx), true)} hint="Theo giá thị trường (CPI)" />
         <KpiCard tone="emerald" icon={TrendingUp} label="Lợi nhuận ròng" value={`${formatVndSigned(cashFlow.net)}`} hint="mỗi ngày game" />
         <KpiCard tone="cyan" icon={Wallet} iconNode={<RentVaultSvg size={22} />} label="Tổng tiền thuê" value={formatVnd(cashFlow.rent, true)} hint={`Bảo trì ${formatVnd(cashFlow.maintenance, true)}/ngày`} />
         <KpiCard tone="violet" icon={Building} label="Sức chứa BĐS" value={`${list.length} / ${maxProperties}`}>
@@ -99,7 +100,7 @@ export function PortfolioPanel(props: PortfolioPanelProps) {
               player={player}
               now={now}
               speed={speed}
-              cpi={cpi}
+              ctx={ctx}
               onUpgrade={() => setSelected({ id: owned.poi.id, section: 'upgrades' })}
               onDetail={() => setSelected({ id: owned.poi.id, section: 'overview' })}
             />
@@ -114,7 +115,7 @@ export function PortfolioPanel(props: PortfolioPanelProps) {
           player={player}
           now={now}
           speed={speed}
-          cpi={cpi}
+          ctx={ctx}
           focus={selected.section}
           onClose={() => setSelected(null)}
           onBuyMore={() => props.onBuyMore(selectedOwned)}
@@ -136,14 +137,14 @@ interface PropertyCardProps {
   player: PlayerState;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   onUpgrade: () => void;
   onDetail: () => void;
 }
 
-function PropertyCard({ owned, player, now, speed, cpi, onUpgrade, onDetail }: PropertyCardProps) {
+function PropertyCard({ owned, player, now, speed, ctx, onUpgrade, onDetail }: PropertyCardProps) {
   const pending = isPaperworkPending(owned, now);
-  const flow = propertyCashFlow(owned, player.skills, now, cpi);
+  const flow = propertyCashFlow(owned, player.skills, now, ctx);
   const category = CATEGORIES[owned.poi.category];
   const tierStyle = TIER_STYLES[category.tier];
   const remaining = owned.paperworkEndsAt - now;
@@ -168,7 +169,7 @@ function PropertyCard({ owned, player, now, speed, cpi, onUpgrade, onDetail }: P
           <div className={`num text-sm ${pending ? 'text-slate-500' : 'text-emerald-400'}`}>
             {pending ? 'Chờ giấy tờ' : `${formatVndSigned(flow.net)}/ngày`}
           </div>
-          <div className="num text-[11px] text-slate-400">{formatVnd(holdingValue(owned, cpi), true)}</div>
+          <div className="num text-[11px] text-slate-400">{formatVnd(holdingValue(owned, ctx), true)}</div>
         </div>
       </div>
       <div className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-950/30 px-3 py-2">
@@ -203,7 +204,7 @@ interface PropertyDetailProps {
   player: PlayerState;
   now: number;
   speed: number;
-  cpi: number;
+  ctx: MarketContext;
   focus: DetailSection;
   onClose: () => void;
   onBuyMore: () => void;
@@ -214,16 +215,16 @@ interface PropertyDetailProps {
 }
 
 function PropertyDetail(props: PropertyDetailProps) {
-  const { owned, player, now, speed, cpi, focus } = props;
+  const { owned, player, now, speed, ctx, focus } = props;
   const [sellPercent, setSellPercent] = useState(owned.ownership);
   const [reserveRatio, setReserveRatio] = useState(1.1);
   const upgradesRef = useRef<HTMLElement>(null);
   const percent = Math.min(sellPercent, owned.ownership);
   const pending = isPaperworkPending(owned, now);
   const remaining = owned.paperworkEndsAt - now;
-  const flow = propertyCashFlow(owned, player.skills, now, cpi);
-  const shareValue = (propertyValue(owned.poi, owned.upgrades, cpi) * percent) / 100;
-  const profit = holdingValue(owned, cpi) - owned.invested;
+  const flow = propertyCashFlow(owned, player.skills, now, ctx);
+  const shareValue = (propertyValue(owned.poi, owned.upgrades, ctx) * percent) / 100;
+  const profit = holdingValue(owned, ctx) - owned.invested;
   const innovator = SKILL_EFFECTS.rentBonus(player.skills.innovator);
 
   useEffect(() => {
@@ -239,7 +240,7 @@ function PropertyDetail(props: PropertyDetailProps) {
       subtitle={`${CATEGORIES[owned.poi.category].label} · Sở hữu ${formatPercent(owned.ownership)}`}
     >
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Giá trị phần sở hữu" value={formatVnd(holdingValue(owned, cpi), true)} />
+        <Stat label="Giá trị phần sở hữu" value={formatVnd(holdingValue(owned, ctx), true)} />
         <Stat label="Lãi/Lỗ vốn" value={formatVndSigned(profit)} tone={profit >= 0 ? 'profit' : 'loss'} hint={`Đã đầu tư ${formatVnd(owned.invested, true)}`} />
         <Stat label="Tiền thuê / ngày" value={formatVnd(flow.rent, true)} tone="profit" hint={innovator > 0 ? `Gồm +${Math.round(innovator * 100)}% Nhà cải tiến` : undefined} />
         <Stat label="Bảo trì & thuế / ngày" value={formatVnd(flow.maintenance, true)} tone="loss" />
@@ -272,7 +273,7 @@ function PropertyDetail(props: PropertyDetailProps) {
         {UPGRADES.map((upgrade) => {
           const Icon = UPGRADE_ICONS[upgrade.id];
           const installed = owned.upgrades.includes(upgrade.id);
-          const cost = upgradeCost(owned, upgrade.id, cpi);
+          const cost = upgradeCost(owned, upgrade.id, ctx);
           return (
             <div key={upgrade.id} className={`flex items-center gap-3 rounded-xl border p-3 ${installed ? 'border-sky-500/30 bg-sky-500/10' : 'border-slate-800/80 bg-slate-950/40'}`}>
               <div className={`grid h-9 w-9 place-items-center rounded-lg ${installed ? 'bg-sky-500/25 text-sky-200' : 'bg-slate-800 text-slate-400'}`}>
@@ -316,7 +317,7 @@ function PropertyDetail(props: PropertyDetailProps) {
           />
           <div className="text-[11px] text-slate-400">Giá trị thị trường phần này: {formatVnd(shareValue, true)}</div>
           <button className="btn-ghost w-full" disabled={pending} onClick={() => props.onSellToBank(percent)}>
-            <Landmark size={16} /> Bán cho Ngân hàng ({Math.round(ECONOMY.bankBuybackRate * 100)}%) • {formatVnd(bankBuybackPrice(owned, percent, cpi), true)}
+            <Landmark size={16} /> Bán cho Ngân hàng ({Math.round(ECONOMY.bankBuybackRate * 100)}%) • {formatVnd(bankBuybackPrice(owned, percent, ctx), true)}
           </button>
           <div className="space-y-2 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3">
             <div className="flex items-center justify-between text-sm">
