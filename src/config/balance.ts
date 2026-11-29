@@ -68,18 +68,18 @@ export interface CategoryConfig {
 
 export interface TierStyle {
   label: string;
+  /** Màu chấm phân loại nhỏ (tông dịu) – chỉ dùng cho chấm/ghim, không tô nền khối. */
   color: string;
-  border: string;
   text: string;
   bg: string;
 }
 
-/** Màu phân hạng dùng chung cho ghim bản đồ, thẻ danh sách và danh mục. */
+/** Phân hạng địa điểm: chỉ một chấm màu dịu, chữ & nền giữ tông trung tính. */
 export const TIER_STYLES: Record<CategoryTier, TierStyle> = {
-  1: { label: 'Quán nhỏ', color: '#38bdf8', border: 'border-l-sky-400', text: 'text-sky-300', bg: 'bg-sky-400/15' },
-  2: { label: 'Kinh doanh vừa', color: '#c084fc', border: 'border-l-purple-400', text: 'text-purple-300', bg: 'bg-purple-400/15' },
-  3: { label: 'Tổ chức lớn', color: '#fb923c', border: 'border-l-orange-400', text: 'text-orange-300', bg: 'bg-orange-400/15' },
-  4: { label: 'Landmark', color: '#fbbf24', border: 'border-l-amber-400', text: 'text-amber-300', bg: 'bg-amber-400/15' },
+  1: { label: 'Quán nhỏ', color: '#7DA7D9', text: 'text-muted', bg: 'bg-inset' },
+  2: { label: 'Kinh doanh vừa', color: '#A99BD6', text: 'text-muted', bg: 'bg-inset' },
+  3: { label: 'Tổ chức lớn', color: '#D9A77D', text: 'text-muted', bg: 'bg-inset' },
+  4: { label: 'Landmark', color: '#D9C27D', text: 'text-muted', bg: 'bg-inset' },
 };
 
 const TR = 1_000_000;

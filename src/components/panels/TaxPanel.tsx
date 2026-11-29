@@ -15,9 +15,9 @@ interface TaxPanelProps {
 }
 
 const STATUS_UI: Record<TaxStatus, { label: string; className: string }> = {
-  due: { label: 'Chờ nộp', className: 'bg-amber-400/15 text-amber-300' },
-  overdue: { label: 'Quá hạn', className: 'bg-rose-500/20 text-rose-300' },
-  paid: { label: 'Đã nộp', className: 'bg-emerald-500/15 text-emerald-300' },
+  due: { label: 'Chờ nộp', className: 'bg-usd/10 text-usd' },
+  overdue: { label: 'Quá hạn', className: 'bg-loss/10 text-loss' },
+  paid: { label: 'Đã nộp', className: 'bg-profit/10 text-profit' },
 };
 
 export function TaxPanel({ state, onPay }: TaxPanelProps) {
@@ -37,7 +37,7 @@ export function TaxPanel({ state, onPay }: TaxPanelProps) {
         <KpiCard tone="emerald" icon={ShieldCheck} label="Nộp đúng hạn" value={`${tax.onTimeCount} kỳ`} hint={`Đã nộp ${formatVnd(tax.totalPaid, true)}`} />
       </div>
 
-      <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3 text-[11px] text-slate-400">
+      <div className="rounded-lg border border-line bg-inset p-3 text-[11px] text-muted">
         Cuối mỗi tháng game chốt hoá đơn {formatPercent(TAX.rate * 100, 0)} trên lợi nhuận ròng tiền thuê, lãi bán BĐS/cổ phiếu, cổ tức & lãi tiết kiệm. Hạn nộp {TAX.dueDays} ngày.
         Nộp đúng hạn: +{TAX.onTimeCredit} tín dụng & tăng tỷ lệ đậu Visa. Quá hạn: phạt {formatPercent(TAX.latePenalty * 100, 0)} và {TAX.lateCredit} tín dụng.
         Giảm thuế hợp pháp: CFO (-25%), kỹ năng Kế toán (-2%/cấp), visa Philippines (-5%).
@@ -48,7 +48,7 @@ export function TaxPanel({ state, onPay }: TaxPanelProps) {
       ) : (
         <ul className="space-y-2">
           {unpaid.length > 0 && (
-            <li className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-200">
+            <li className="flex items-center gap-2 rounded-lg border border-line bg-usd/10 px-3 py-2 text-xs text-usd">
               <AlertTriangle size={14} /> Có {unpaid.length} hoá đơn chưa nộp.
             </li>
           )}
@@ -56,11 +56,11 @@ export function TaxPanel({ state, onPay }: TaxPanelProps) {
             const ui = STATUS_UI[record.status];
             const daysLeft = Math.ceil((record.dueAt - now) / DAY_MS);
             return (
-              <li key={record.id} className={`card flex flex-wrap items-center gap-3 border-l-4 p-4 ${record.status === 'overdue' ? 'border-l-rose-500' : record.status === 'paid' ? 'border-l-emerald-500' : 'border-l-amber-400'}`}>
-                <Receipt size={20} className="text-orange-300" />
+              <li key={record.id} className={`card flex flex-wrap items-center gap-3 p-4`}>
+                <Receipt size={20} className="text-fg" />
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">Hoá đơn thuế kỳ {record.period}</div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-muted">
                     Thu nhập {formatVnd(record.taxableIncome, true)} × {formatPercent(record.rate * 100, 2)} ·{' '}
                     {record.status === 'paid' ? `nộp ngày ${formatGameDate(record.paidAt ?? record.dueAt)}` : `hạn ${formatGameDate(record.dueAt)}${record.status === 'due' ? ` (còn ${daysLeft} ngày)` : ''}`}
                   </div>
@@ -72,7 +72,7 @@ export function TaxPanel({ state, onPay }: TaxPanelProps) {
                     Nộp thuế
                   </button>
                 ) : (
-                  <BadgeCheck size={18} className="text-emerald-400" />
+                  <BadgeCheck size={18} className="text-profit" />
                 )}
               </li>
             );

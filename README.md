@@ -22,6 +22,10 @@ Mở http://localhost:5173 → màn hình chờ → tạo nhân vật (hoặc **
 
 TP.HCM sau sáp nhập (1/7/2025) = TP.HCM cũ + Bình Dương + Bà Rịa – Vũng Tàu (kể cả Côn Đảo). Ranh giới là đa giác **gần đúng** trong `src/config/region.ts`.
 
+## Giao diện
+
+Phong cách **Clean Minimalist Dashboard**: font Arial/Helvetica, nền `#12151B`, bề mặt `#1A1F28` với viền mảnh `#2A313E`, chữ `#E5E7EB`/`#9CA3AF`. Màu nhấn dùng tiết chế: xanh dương `#3B82F6` (hành động), xanh lá `#34D399` (lợi nhuận), đỏ `#F87171` (chi phí), vàng `#EAB308` (USD). Bảng màu khai báo một lần trong `tailwind.config.js` (`app`, `surface`, `inset`, `line`, `fg`, `muted`, `accent`, `profit`, `loss`, `usd`).
+
 ## Hệ thống chính
 
 | Hệ thống | Chi tiết |

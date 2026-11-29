@@ -33,8 +33,8 @@ export function StocksPanel({ state, onBuy, onSell }: StocksPanelProps) {
         <KpiCard tone="sky" icon={ArrowUpRight} label="Lãi đã chốt" value={formatVndSigned(realizedGains)} />
         <KpiCard tone="amber" icon={Plus} label="Cổ tức đã nhận" value={formatVnd(dividendsReceived, true)} hint={`Chia mỗi ${STOCK_RULES.dividendEveryDays} ngày`} />
       </div>
-      <div className="flex items-start gap-2 rounded-xl border border-slate-800/80 bg-slate-950/40 p-3 text-[11px] text-slate-400">
-        <Newspaper size={14} className="mt-0.5 shrink-0 text-purple-300" />
+      <div className="flex items-start gap-2 rounded-lg border border-line bg-inset p-3 text-[11px] text-muted">
+        <Newspaper size={14} className="mt-0.5 shrink-0 text-fg" />
         <span>
           Giá cập nhật mỗi ngày game (biên độ ±7%), lô {STOCK_RULES.lotSize} CP, phí giao dịch {formatPercent(STOCK_RULES.feeRate * 100, 2)}. Tin tức trên Mạng xã hội tác
           động trực tiếp tới giá. {analyst ? 'Khoá Phân tích Tài chính: đã mở chỉ báo xu hướng.' : 'Học khoá Phân tích Tài chính để xem chỉ báo xu hướng.'}
@@ -72,18 +72,18 @@ function StockCard({ config, state, analyst, onBuy, onSell }: StockCardProps) {
   return (
     <li className="card space-y-3 p-4">
       <div className="flex items-start gap-3">
-        <span className="num grid h-11 w-14 shrink-0 place-items-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-sm text-emerald-200">
+        <span className="num grid h-11 w-14 shrink-0 place-items-center rounded-md border border-line bg-inset text-sm text-fg">
           {config.id}
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{config.name}</div>
-          <div className="text-[11px] text-slate-400">
+          <div className="text-[11px] text-muted">
             {config.sector} · cổ tức {formatPercent(config.dividendYield * 100, 1)}/năm
           </div>
         </div>
         <div className="text-right">
           <div className="num text-base">{formatVnd(quote.price)}</div>
-          <div className={`num text-xs ${change >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <div className={`num text-xs ${change >= 0 ? 'text-profit' : 'text-loss'}`}>
             {change >= 0 ? '+' : ''}
             {formatPercent(change * 100, 2)}
           </div>
@@ -94,33 +94,33 @@ function StockCard({ config, state, analyst, onBuy, onSell }: StockCardProps) {
         <Sparkline values={history} width={180} height={40} />
         {analyst ? (
           <span
-            className={`chip ${signal === 'up' ? 'bg-emerald-500/20 text-emerald-300' : signal === 'down' ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-700/60 text-slate-300'}`}
+            className={`chip ${signal === 'up' ? 'bg-profit/10 text-profit' : signal === 'down' ? 'bg-loss/10 text-loss' : 'bg-line text-fg'}`}
           >
             {signal === 'up' ? <ArrowUpRight size={12} /> : signal === 'down' ? <ArrowDownRight size={12} /> : <Minus size={12} />}
             {signal === 'up' ? 'Xu hướng TĂNG' : signal === 'down' ? 'Xu hướng GIẢM' : 'Đi ngang'}
           </span>
         ) : (
-          <span className="text-[10px] text-slate-500">14 ngày gần nhất</span>
+          <span className="text-[10px] text-muted">14 ngày gần nhất</span>
         )}
       </div>
 
       {holding && (
-        <div className="flex justify-between rounded-xl border border-slate-800/80 bg-slate-950/40 px-3 py-2 text-xs">
-          <span className="text-slate-400">
-            Nắm giữ <span className="num text-slate-100">{holding.shares.toLocaleString('vi-VN')}</span> CP · vốn{' '}
+        <div className="flex justify-between rounded-lg border border-line bg-inset px-3 py-2 text-xs">
+          <span className="text-muted">
+            Nắm giữ <span className="num text-fg">{holding.shares.toLocaleString('vi-VN')}</span> CP · vốn{' '}
             <span className="num">{formatVnd(holding.avgCost)}</span>
           </span>
-          <span className={`num ${pnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{formatVndSigned(pnl)}</span>
+          <span className={`num ${pnl >= 0 ? 'text-profit' : 'text-loss'}`}>{formatVndSigned(pnl)}</span>
         </div>
       )}
 
       <div className="flex items-center gap-2">
-        <div className="flex items-center rounded-xl border border-slate-700/70 bg-slate-950/60">
-          <button className="grid h-9 w-8 place-items-center text-slate-400 hover:text-white" onClick={() => setLots((value) => Math.max(1, value - 1))} aria-label="Giảm lô">
+        <div className="flex items-center rounded-lg border border-line bg-inset">
+          <button className="grid h-9 w-8 place-items-center text-muted hover:text-fg" onClick={() => setLots((value) => Math.max(1, value - 1))} aria-label="Giảm lô">
             <Minus size={14} />
           </button>
           <span className="num w-14 text-center text-sm">{lots} lô</span>
-          <button className="grid h-9 w-8 place-items-center text-slate-400 hover:text-white" onClick={() => setLots((value) => value + 1)} aria-label="Tăng lô">
+          <button className="grid h-9 w-8 place-items-center text-muted hover:text-fg" onClick={() => setLots((value) => value + 1)} aria-label="Tăng lô">
             <Plus size={14} />
           </button>
         </div>

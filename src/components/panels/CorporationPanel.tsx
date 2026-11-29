@@ -57,8 +57,8 @@ export function CorporationPanel({ state, netWorth, onFound, onToggleExecutive }
 
 function Requirement({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
-    <li className={`flex items-center gap-2 text-sm ${ok ? 'text-emerald-300' : 'text-slate-400'}`}>
-      {ok ? <BadgeCheck size={16} /> : <CircleX size={16} className="text-rose-400" />}
+    <li className={`flex items-center gap-2 text-sm ${ok ? 'text-profit' : 'text-muted'}`}>
+      {ok ? <BadgeCheck size={16} /> : <CircleX size={16} className="text-loss" />}
       {children}
     </li>
   );
@@ -73,23 +73,23 @@ function FoundingForm({ state, netWorth, onFound }: { state: GameState; netWorth
   const canPay = state.player.cash >= fee && (mba || state.player.usd >= CORPORATION.fastTrackUsd);
 
   return (
-    <section className="overflow-hidden rounded-3xl border border-amber-400/40 bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-950 p-5 shadow-xl">
+    <section className="overflow-hidden rounded-lg border border-line bg-surface p-5">
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950">
+        <span className="grid h-12 w-12 place-items-center rounded-md border border-line bg-inset text-usd">
           <Building size={24} />
         </span>
         <div>
-          <h2 className="text-lg font-extrabold">Thành lập Tập đoàn</h2>
-          <p className="text-xs text-slate-400">Thuê CEO/CFO, giảm thuế & bảo trì, nhận buff từ con du học.</p>
+          <h2 className="text-lg font-bold">Thành lập Tập đoàn</h2>
+          <p className="text-xs text-muted">Thuê CEO/CFO, giảm thuế & bảo trì, nhận buff từ con du học.</p>
         </div>
       </div>
 
       <ul className="mt-4 space-y-1.5">
         <Requirement ok={worthOk}>
-          Tài sản ròng ≥ {formatVnd(CORPORATION.minNetWorth, true)} <span className="num text-xs text-slate-500">(hiện {formatVnd(netWorth, true)})</span>
+          Tài sản ròng ≥ {formatVnd(CORPORATION.minNetWorth, true)} <span className="num text-xs text-muted">(hiện {formatVnd(netWorth, true)})</span>
         </Requirement>
         <Requirement ok={mba}>
-          Hoàn thành khoá MBA {!mba && <span className="text-xs text-amber-300">– hoặc trả {formatUsd(CORPORATION.fastTrackUsd, true)} thành lập nhanh</span>}
+          Hoàn thành khoá MBA {!mba && <span className="text-xs text-usd">– hoặc trả {formatUsd(CORPORATION.fastTrackUsd, true)} thành lập nhanh</span>}
         </Requirement>
         <Requirement ok={state.player.cash >= fee}>Phí đăng ký doanh nghiệp {formatVnd(fee, true)}</Requirement>
       </ul>
@@ -104,7 +104,7 @@ function FoundingForm({ state, netWorth, onFound }: { state: GameState; netWorth
                 key={item.id}
                 title={item.label}
                 onClick={() => setEmblem(item.id)}
-                className={`grid h-10 w-10 place-items-center rounded-xl border transition ${emblem === item.id ? 'border-amber-300 bg-amber-400/20 text-amber-200' : 'border-slate-700/70 text-slate-400 hover:text-white'}`}
+                className={`grid h-10 w-10 place-items-center rounded-lg border transition ${emblem === item.id ? 'border-line bg-usd/10 text-usd' : 'border-line text-muted hover:text-fg'}`}
               >
                 <Icon size={18} />
               </button>
@@ -126,14 +126,14 @@ function CorporationDashboard({ state, onToggleExecutive }: { state: GameState; 
   const abroad = childrenAbroad(state);
   return (
     <>
-      <section className="flex flex-wrap items-center gap-4 rounded-3xl border border-amber-400/40 bg-gradient-to-br from-amber-500/20 via-slate-900 to-slate-950 p-5 shadow-xl">
-        <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.4)]">
+      <section className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-5">
+        <span className="grid h-14 w-14 place-items-center rounded-md border border-line bg-inset text-usd">
           <Icon size={32} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="label text-amber-200/80">Tập đoàn</div>
-          <h2 className="truncate text-2xl font-extrabold">{corp.name}</h2>
-          <p className="text-xs text-slate-400">Thành lập {formatGameDate(corp.foundedAt)} · Chủ tịch {state.profile.fullName}</p>
+          <div className="label text-usd">Tập đoàn</div>
+          <h2 className="truncate text-2xl font-bold">{corp.name}</h2>
+          <p className="text-xs text-muted">Thành lập {formatGameDate(corp.foundedAt)} · Chủ tịch {state.profile.fullName}</p>
         </div>
       </section>
 
@@ -149,17 +149,17 @@ function CorporationDashboard({ state, onToggleExecutive }: { state: GameState; 
           const exec = EXECUTIVES[role];
           const hired = corp.executives[role];
           return (
-            <div key={role} className={`card space-y-3 border-l-4 p-4 ${hired ? 'border-l-emerald-400' : 'border-l-slate-600'}`}>
+            <div key={role} className={`card space-y-3 p-4`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="label">{exec.title}</div>
                   <div className="font-bold">{hired ? exec.name : 'Chưa bổ nhiệm'}</div>
                 </div>
-                <span className={`chip ${hired ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700/60 text-slate-400'}`}>{hired ? 'Đang làm việc' : 'Trống'}</span>
+                <span className={`chip ${hired ? 'bg-profit/10 text-profit' : 'bg-line text-muted'}`}>{hired ? 'Đang làm việc' : 'Trống'}</span>
               </div>
-              <p className="text-xs text-slate-300">{exec.perk}</p>
+              <p className="text-xs text-fg">{exec.perk}</p>
               <div className="flex items-center justify-between gap-2">
-                <span className="num text-sm text-amber-200">{formatVnd(exec.salary * state.macro.cpi, true)}/tháng</span>
+                <span className="num text-sm text-usd">{formatVnd(exec.salary * state.macro.cpi, true)}/tháng</span>
                 <button className={hired ? 'btn-ghost py-1.5 text-xs' : 'btn-primary py-1.5 text-xs'} onClick={() => onToggleExecutive(role)}>
                   {hired ? <UserMinus size={14} /> : <UserPlus size={14} />} {hired ? 'Miễn nhiệm' : 'Bổ nhiệm'}
                 </button>
@@ -177,13 +177,13 @@ function LandBoomCard({ state }: { state: GameState }) {
   const now = state.clock.gameTime;
   const active = landBoom && now >= landBoom.startsAt && now < landBoom.endsAt;
   return (
-    <section className={`card flex flex-wrap items-center gap-3 p-4 ${active ? 'border-orange-400/50' : ''}`}>
-      <span className={`grid h-11 w-11 place-items-center rounded-xl ${active ? 'bg-orange-500/25 text-orange-300' : 'bg-slate-800 text-slate-400'}`}>
+    <section className={`card flex flex-wrap items-center gap-3 p-4 ${active ? 'border-line' : ''}`}>
+      <span className={`grid h-11 w-11 place-items-center rounded-lg ${active ? 'bg-inset text-fg' : 'bg-inset text-muted'}`}>
         <Flame size={22} />
       </span>
       <div className="min-w-0 flex-1 text-sm">
         <div className="font-bold">Sốt đất khu vực</div>
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-muted">
           {landBoom
             ? active
               ? `Đang sốt: nhóm "${TIER_STYLES[landBoom.tier].label}" +${Math.round((LAND_BOOM.multiplier - 1) * 100)}% giá trị & tiền thuê đến ${formatGameDate(landBoom.endsAt)}.`

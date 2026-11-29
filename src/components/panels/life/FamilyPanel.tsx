@@ -45,7 +45,7 @@ export function FamilyPanel({ state, onAdvance, onHaveChild, onLifestyle, onSend
     <div className="mx-auto max-w-5xl space-y-4 px-4 pb-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard tone="rose" icon={Smile} label="Hạnh phúc" value={`${Math.round(family.happiness)}/100`}>
-          <ProgressBar value={family.happiness} max={100} className="mt-2 h-1.5" barClassName="bg-gradient-to-r from-rose-400 to-pink-400" />
+          <ProgressBar value={family.happiness} max={100} className="mt-2 h-1.5" barClassName="bg-accent" />
         </KpiCard>
         <KpiCard tone="violet" icon={Users} label="Thành viên" value={familyMembers(state)} hint={`${family.children.length} con`} />
         <KpiCard tone="amber" icon={Wallet} label="Sinh hoạt/tháng" value={formatVnd(monthlyLivingCost(state), true)} hint={FAMILY.lifestyle[family.lifestyle].label} />
@@ -54,24 +54,24 @@ export function FamilyPanel({ state, onAdvance, onHaveChild, onLifestyle, onSend
 
       <section className="card space-y-4 p-4">
         <h2 className="flex items-center gap-2 font-bold">
-          <HeartHandshake size={18} className="text-rose-300" /> Hành trình gia đình
+          <HeartHandshake size={18} className="text-loss" /> Hành trình gia đình
         </h2>
         <div className="grid grid-cols-4 gap-2">
           {STAGES.map((label, index) => (
             <div key={label} className="text-center">
-              <div className={`mx-auto h-2 rounded-full ${index <= stage ? 'bg-gradient-to-r from-rose-400 to-pink-400' : 'bg-slate-700/70'}`} />
-              <div className={`mt-1 text-[11px] font-semibold ${index <= stage ? 'text-rose-200' : 'text-slate-500'}`}>{label}</div>
+              <div className={`mx-auto h-2 rounded-md ${index <= stage ? 'bg-accent' : 'bg-line'}`} />
+              <div className={`mt-1 text-[11px] font-semibold ${index <= stage ? 'text-loss' : 'text-muted'}`}>{label}</div>
             </div>
           ))}
         </div>
-        <button className="btn w-full bg-gradient-to-r from-rose-500 to-pink-500 text-white" disabled={nextStep.disabled} onClick={nextStep.action}>
+        <button className="btn-primary w-full" disabled={nextStep.disabled} onClick={nextStep.action}>
           {family.relationship === 'married' ? <Baby size={16} /> : <Heart size={16} />} {nextStep.label}
         </button>
       </section>
 
       <section className="card space-y-3 p-4">
         <h2 className="flex items-center gap-2 font-bold">
-          <Sparkles size={18} className="text-amber-300" /> Mức sống hàng tháng
+          <Sparkles size={18} className="text-usd" /> Mức sống hàng tháng
         </h2>
         <div className="grid gap-2 sm:grid-cols-2">
           {(Object.keys(FAMILY.lifestyle) as Lifestyle[]).map((item) => {
@@ -81,11 +81,11 @@ export function FamilyPanel({ state, onAdvance, onHaveChild, onLifestyle, onSend
               <button
                 key={item}
                 onClick={() => onLifestyle(item)}
-                className={`rounded-2xl border p-3 text-left transition ${activeItem ? 'border-amber-400/60 bg-amber-400/10' : 'border-slate-800/80 bg-slate-950/40 hover:border-slate-600'}`}
+                className={`rounded-lg border p-3 text-left transition ${activeItem ? 'border-line bg-usd/10' : 'border-line bg-inset hover:border-line'}`}
               >
                 <div className="font-semibold">{config.label}</div>
-                <div className="num text-sm text-amber-200">{formatVnd(config.perMember * cpi, true)}/người/tháng</div>
-                <div className="text-[11px] text-slate-400">
+                <div className="num text-sm text-usd">{formatVnd(config.perMember * cpi, true)}/người/tháng</div>
+                <div className="text-[11px] text-muted">
                   +{config.happiness} hạnh phúc{config.influence ? ` · +${config.influence} sức ảnh hưởng` : ''} mỗi tháng
                 </div>
               </button>
@@ -96,25 +96,25 @@ export function FamilyPanel({ state, onAdvance, onHaveChild, onLifestyle, onSend
 
       <section className="card space-y-3 p-4">
         <h2 className="flex items-center gap-2 font-bold">
-          <Baby size={18} className="text-sky-300" /> Con cái
+          <Baby size={18} className="text-fg" /> Con cái
         </h2>
-        {family.children.length === 0 && <p className="text-center text-xs text-slate-500">Chưa có con. Kết hôn để bắt đầu xây dựng gia đình.</p>}
+        {family.children.length === 0 && <p className="text-center text-xs text-muted">Chưa có con. Kết hôn để bắt đầu xây dựng gia đình.</p>}
         <ul className="grid gap-2 sm:grid-cols-2">
           {family.children.map((child) => {
             const age = childAge(child, now);
             return (
-              <li key={child.id} className="flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-950/40 p-3">
-                <span className={`grid h-10 w-10 place-items-center rounded-full ${child.gender === 'male' ? 'bg-sky-500/20 text-sky-300' : 'bg-pink-500/20 text-pink-300'}`}>
+              <li key={child.id} className="flex items-center gap-3 rounded-lg border border-line bg-inset p-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-inset text-muted">
                   <Baby size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{child.name}</div>
-                  <div className="text-[11px] text-slate-400">
+                  <div className="text-[11px] text-muted">
                     <span className="num">{age}</span> tuổi {child.studiedAbroad && '· đang du học'}
                   </div>
                 </div>
                 {child.studiedAbroad ? (
-                  <span className="chip bg-emerald-500/15 text-emerald-300">
+                  <span className="chip bg-profit/10 text-profit">
                     <GraduationCap size={12} /> Du học
                   </span>
                 ) : (
@@ -131,7 +131,7 @@ export function FamilyPanel({ state, onAdvance, onHaveChild, onLifestyle, onSend
             );
           })}
         </ul>
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-muted">
           Con cái lớn lên theo lịch game. Đủ {FAMILY.abroadAge} tuổi có thể du học để nhận buff vĩnh viễn +3% tiền thuê cho Tập đoàn.
         </p>
       </section>

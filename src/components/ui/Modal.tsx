@@ -19,13 +19,13 @@ export function Modal({ title, icon, size = 'md', onClose, children }: ModalProp
 
   return (
     <div className="fixed inset-0 z-[1150] flex items-end justify-center sm:items-center sm:p-4">
-      <button aria-label="Đóng" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <button aria-label="Đóng" className="absolute inset-0 bg-black/70" onClick={onClose} />
       <section
-        className={`relative flex max-h-[92vh] w-full animate-slide-up flex-col overflow-hidden rounded-t-3xl border border-slate-800/80 bg-slate-900/95 shadow-2xl sm:rounded-3xl ${
+        className={`relative flex max-h-[92vh] w-full animate-slide-up flex-col overflow-hidden rounded-t-lg border border-line bg-surface sm:rounded-lg ${
           size === 'lg' ? 'sm:max-w-4xl' : 'sm:max-w-lg'
         }`}
       >
-        <header className="flex items-center gap-3 border-b border-slate-800/80 px-5 py-4">
+        <header className="flex items-center gap-3 border-b border-line px-5 py-4">
           {icon}
           <h2 className="flex-1 truncate text-lg font-bold">{title}</h2>
           <button className="btn-ghost h-9 w-9 p-0" onClick={onClose} aria-label="Đóng">

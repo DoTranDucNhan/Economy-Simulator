@@ -150,29 +150,29 @@ function PropertyCard({ owned, player, now, speed, ctx, onUpgrade, onDetail }: P
   const remaining = owned.paperworkEndsAt - now;
 
   return (
-    <li className={`card overflow-hidden border-l-4 ${tierStyle.border}`}>
+    <li className={`card overflow-hidden`}>
       <div className="flex items-start gap-3 p-3">
         <CategoryIcon category={owned.poi.category} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{owned.poi.name}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
             <span className={tierStyle.text}>{category.label}</span>
-            <span className="chip num bg-emerald-500/15 text-emerald-300">{formatPercent(owned.ownership)}</span>
+            <span className="chip num bg-profit/10 text-profit">{formatPercent(owned.ownership)}</span>
             {pending && (
-              <span className="chip bg-amber-400/15 text-amber-300">
+              <span className="chip bg-usd/10 text-usd">
                 <FileText size={10} /> {formatDuration(realSecondsFor(remaining, speed))}
               </span>
             )}
           </div>
         </div>
         <div className="text-right">
-          <div className={`num text-sm ${pending ? 'text-slate-500' : 'text-emerald-400'}`}>
+          <div className={`num text-sm ${pending ? 'text-muted' : 'text-profit'}`}>
             {pending ? 'Chờ giấy tờ' : `${formatVndSigned(flow.net)}/ngày`}
           </div>
-          <div className="num text-[11px] text-slate-400">{formatVnd(holdingValue(owned, ctx), true)}</div>
+          <div className="num text-[11px] text-muted">{formatVnd(holdingValue(owned, ctx), true)}</div>
         </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-950/30 px-3 py-2">
+      <div className="flex items-center gap-2 border-t border-line bg-inset px-3 py-2">
         <div className="flex flex-1 gap-1.5">
           {UPGRADES.map((upgrade) => {
             const Icon = UPGRADE_ICONS[upgrade.id];
@@ -181,7 +181,7 @@ function PropertyCard({ owned, player, now, speed, ctx, onUpgrade, onDetail }: P
               <span
                 key={upgrade.id}
                 title={`${upgrade.name}${installed ? ' (đã lắp)' : ''}`}
-                className={`grid h-7 w-7 place-items-center rounded-lg ${installed ? 'bg-sky-500/20 text-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.35)]' : 'bg-slate-800/60 text-slate-600'}`}
+                className={`grid h-7 w-7 place-items-center rounded-lg ${installed ? 'bg-inset text-fg' : 'bg-inset text-subtle'}`}
               >
                 <Icon size={14} />
               </span>
@@ -247,11 +247,11 @@ function PropertyDetail(props: PropertyDetailProps) {
       </div>
 
       {pending && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3">
-          <FileText className="text-amber-300" size={22} />
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-usd/10 p-3">
+          <FileText className="text-usd" size={22} />
           <div className="flex-1 text-sm">
-            <div className="font-semibold text-amber-200">Đang làm giấy tờ</div>
-            <div className="num text-xs text-amber-200/70">
+            <div className="font-semibold text-usd">Đang làm giấy tờ</div>
+            <div className="num text-xs text-usd">
               Còn {formatGameDuration(remaining)} (~{formatDuration(realSecondsFor(remaining, speed))})
             </div>
           </div>
@@ -275,18 +275,18 @@ function PropertyDetail(props: PropertyDetailProps) {
           const installed = owned.upgrades.includes(upgrade.id);
           const cost = upgradeCost(owned, upgrade.id, ctx);
           return (
-            <div key={upgrade.id} className={`flex items-center gap-3 rounded-xl border p-3 ${installed ? 'border-sky-500/30 bg-sky-500/10' : 'border-slate-800/80 bg-slate-950/40'}`}>
-              <div className={`grid h-9 w-9 place-items-center rounded-lg ${installed ? 'bg-sky-500/25 text-sky-200' : 'bg-slate-800 text-slate-400'}`}>
+            <div key={upgrade.id} className={`flex items-center gap-3 rounded-lg border p-3 ${installed ? 'border-profit/40 bg-inset' : 'border-line bg-inset'}`}>
+              <div className={`grid h-9 w-9 place-items-center rounded-lg ${installed ? 'bg-inset text-fg' : 'bg-inset text-muted'}`}>
                 <Icon size={18} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">
-                  {upgrade.name} <span className="num text-emerald-400">+{Math.round(upgrade.rentBonus * 100)}%</span>
+                  {upgrade.name} <span className="num text-profit">+{Math.round(upgrade.rentBonus * 100)}%</span>
                 </div>
-                <div className="truncate text-[11px] text-slate-400">{upgrade.description}</div>
+                <div className="truncate text-[11px] text-muted">{upgrade.description}</div>
               </div>
               {installed ? (
-                <span className="chip bg-emerald-500/15 text-emerald-300">
+                <span className="chip bg-profit/10 text-profit">
                   <Check size={12} /> Đã lắp
                 </span>
               ) : (
@@ -303,7 +303,7 @@ function PropertyDetail(props: PropertyDetailProps) {
         <h3 className="label">3 · Bán lại</h3>
         <div className="card space-y-3 p-4">
           <div className="flex items-end justify-between">
-            <span className="text-sm text-slate-300">Số % muốn bán</span>
+            <span className="text-sm text-fg">Số % muốn bán</span>
             <span className="num text-xl">{formatPercent(percent)}</span>
           </div>
           <input
@@ -315,14 +315,14 @@ function PropertyDetail(props: PropertyDetailProps) {
             value={percent}
             onChange={(event) => setSellPercent(Number(event.target.value))}
           />
-          <div className="text-[11px] text-slate-400">Giá trị thị trường phần này: {formatVnd(shareValue, true)}</div>
+          <div className="text-[11px] text-muted">Giá trị thị trường phần này: {formatVnd(shareValue, true)}</div>
           <button className="btn-ghost w-full" disabled={pending} onClick={() => props.onSellToBank(percent)}>
             <Landmark size={16} /> Bán cho Ngân hàng ({Math.round(ECONOMY.bankBuybackRate * 100)}%) • {formatVnd(bankBuybackPrice(owned, percent, ctx), true)}
           </button>
-          <div className="space-y-2 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3">
+          <div className="space-y-2 rounded-lg border border-line bg-inset p-3">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-violet-200">Giá sàn đấu giá</span>
-              <span className="num text-violet-200">
+              <span className="text-fg">Giá sàn đấu giá</span>
+              <span className="num text-fg">
                 {formatVnd(shareValue * reserveRatio, true)} ({Math.round(reserveRatio * 100)}%)
               </span>
             </div>
@@ -335,9 +335,9 @@ function PropertyDetail(props: PropertyDetailProps) {
               value={reserveRatio}
               onChange={(event) => setReserveRatio(Number(event.target.value))}
             />
-            <p className="text-[11px] text-violet-200/60">Giá sàn càng cao, càng khó tìm người mua AI. Phiên kéo dài 8 giờ game (2 phút thực ở 1x).</p>
+            <p className="text-[11px] text-fg">Giá sàn càng cao, càng khó tìm người mua AI. Phiên kéo dài 8 giờ game (2 phút thực ở 1x).</p>
             <button
-              className="btn w-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white"
+              className="btn w-full bg-accent text-fg"
               disabled={pending}
               onClick={() => props.onListAuction(percent, shareValue * reserveRatio)}
             >
@@ -346,7 +346,7 @@ function PropertyDetail(props: PropertyDetailProps) {
           </div>
         </div>
       </section>
-      <p className="flex items-center gap-1 text-[11px] text-slate-500">
+      <p className="flex items-center gap-1 text-[11px] text-muted">
         <Building size={12} /> Mua ngày {formatGameDate(owned.acquiredAt)}
       </p>
     </Sheet>

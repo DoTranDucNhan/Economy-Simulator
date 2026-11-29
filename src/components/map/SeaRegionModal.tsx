@@ -42,12 +42,12 @@ export function SeaRegionModal({ state, netWorth, initialTab, onApply, onClose }
           <MiniStat label="Hồ sơ đang xét" value={passport.applications.length} />
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/60 p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-inset p-1">
           {(['map', 'embassy'] as SeaTab[]).map((item) => (
             <button
               key={item}
               onClick={() => setTab(item)}
-              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${tab === item ? 'bg-slate-100 text-slate-950' : 'text-slate-400 hover:text-slate-200'}`}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${tab === item ? 'bg-accent text-fg' : 'text-muted hover:text-fg'}`}
             >
               {item === 'map' ? <Earth size={15} /> : <Stamp size={15} />}
               {item === 'map' ? 'Bản đồ khu vực' : 'Đại sứ quán'}
@@ -74,9 +74,9 @@ export function SeaRegionModal({ state, netWorth, initialTab, onApply, onClose }
 
 function MiniStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-2.5 text-center">
+    <div className="rounded-lg border border-line bg-inset p-2.5 text-center">
       <div className="label">{label}</div>
-      <div className="num mt-0.5 text-lg text-cyan-200">{value}</div>
+      <div className="num mt-0.5 text-lg text-fg">{value}</div>
     </div>
   );
 }
@@ -85,27 +85,23 @@ function SeaMap({ state, selected, onSelect }: { state: GameState; selected: Cou
   const stamped = new Set(state.expansion.passport.stamps.map((stamp) => stamp.country));
   const [vnX, vnY] = project([109.6, 15.6]);
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-800/80 bg-gradient-to-b from-sky-950/60 to-slate-950">
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
       <svg viewBox="0 0 600 500" className="h-auto w-full">
         <defs>
           <pattern id="sea-grid" width="30" height="30" patternUnits="userSpaceOnUse">
-            <path d="M30 0H0V30" fill="none" stroke="#1e3a5f" strokeOpacity="0.35" strokeWidth="1" />
+            <path d="M30 0H0V30" fill="none" stroke="#2A313E" strokeOpacity="0.5" strokeWidth="1" />
           </pattern>
-          <linearGradient id="sea-vn" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34d399" />
-            <stop offset="100%" stopColor="#0d9488" />
-          </linearGradient>
         </defs>
         <rect width="600" height="500" fill="url(#sea-grid)" />
 
-        <g filter="drop-shadow(0 0 10px rgba(52,211,153,0.55))">
+        <g>
           {SEA_SHAPES.vn.map((ring, index) => (
-            <path key={index} d={toPath(ring)} fill="url(#sea-vn)" stroke="#a7f3d0" strokeWidth="1.5" />
+            <path key={index} d={toPath(ring)} fill="#24395A" stroke="#3B82F6" strokeWidth="1.5" />
           ))}
         </g>
         <g>
-          <rect x={vnX - 4} y={vnY - 11} width="118" height="22" rx="11" fill="#022c22" stroke="#34d399" />
-          <text x={vnX + 55} y={vnY + 4} textAnchor="middle" fill="#6ee7b7" fontSize="10.5" fontWeight="800">
+          <rect x={vnX - 4} y={vnY - 11} width="118" height="22" rx="4" fill="#12151B" stroke="#3B82F6" />
+          <text x={vnX + 55} y={vnY + 4} textAnchor="middle" fill="#E5E7EB" fontSize="10.5" fontWeight="700">
             VIỆT NAM · ĐANG HOẠT ĐỘNG
           </text>
         </g>
@@ -119,18 +115,18 @@ function SeaMap({ state, selected, onSelect }: { state: GameState; selected: Cou
                 <path
                   key={index}
                   d={toPath(ring)}
-                  fill={active ? '#334155' : '#1e293b'}
-                  stroke={active ? '#fbbf24' : '#475569'}
+                  fill={active ? '#262C38' : '#1F2530'}
+                  stroke={active ? '#9CA3AF' : '#2A313E'}
                   strokeWidth={active ? 2 : 1}
-                  className="transition-colors hover:fill-slate-600"
+                  className="transition-colors hover:fill-[#262C38]"
                 />
               ))}
-              {country.id === 'sg' && <circle cx={x} cy={y} r={7} fill="#1e293b" stroke={active ? '#fbbf24' : '#64748b'} strokeWidth="1.5" />}
+              {country.id === 'sg' && <circle cx={x} cy={y} r={7} fill="#1F2530" stroke={active ? '#9CA3AF' : '#2A313E'} strokeWidth="1.5" />}
               <g transform={`translate(${x - 44} ${y - 24})`} pointerEvents="none">
-                <rect width="88" height="40" rx="9" fill="#020617" fillOpacity="0.82" stroke={active ? '#fbbf24' : '#334155'} />
-                <Lock x={6} y={6} width={13} height={13} color="#fbbf24" />
-                <text x={23} y={16} fill="#e2e8f0" fontSize="10" fontWeight="700">{country.name}</text>
-                <text x={44} y={32} textAnchor="middle" fill="#fbbf24" fontSize="8.5" fontWeight="800" letterSpacing="1">
+                <rect width="88" height="40" rx="4" fill="#12151B" stroke={active ? '#9CA3AF' : '#2A313E'} />
+                <Lock x={6} y={6} width={13} height={13} color="#9CA3AF" />
+                <text x={23} y={16} fill="#E5E7EB" fontSize="10" fontWeight="700">{country.name}</text>
+                <text x={44} y={32} textAnchor="middle" fill="#EAB308" fontSize="8.5" fontWeight="700" letterSpacing="1">
                   {stamped.has(country.id) ? 'ĐÃ CÓ VISA' : 'COMING SOON'}
                 </text>
               </g>
@@ -138,7 +134,7 @@ function SeaMap({ state, selected, onSelect }: { state: GameState; selected: Cou
           );
         })}
       </svg>
-      <p className="px-3 pb-2 text-[10px] text-slate-500">Bản đồ cách điệu. Bấm vào quốc gia để xem visa & quyền lợi.</p>
+      <p className="px-3 pb-2 text-[10px] text-muted">Bản đồ cách điệu. Bấm vào quốc gia để xem visa & quyền lợi.</p>
     </div>
   );
 }
@@ -161,23 +157,23 @@ function CountryVisaCard({ country, state, netWorth, onApply }: CountryVisaCardP
       <div className="flex items-start justify-between gap-2">
         <div>
           <h3 className="font-bold">{country.name}</h3>
-          <div className="text-[11px] text-slate-400">Thủ đô {country.capital}</div>
+          <div className="text-[11px] text-muted">Thủ đô {country.capital}</div>
         </div>
-        <span className="chip bg-amber-400/15 text-amber-300">
+        <span className="chip bg-usd/10 text-usd">
           <Lock size={11} /> COMING SOON
         </span>
       </div>
-      <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-xs text-cyan-100">
+      <div className="rounded-lg border border-line bg-inset p-2.5 text-xs text-fg">
         Quyền lợi visa: <b>{country.buffLabel}</b>
         {stamps.length > 0 && (
-          <span className="mt-1 flex items-center gap-1 font-semibold text-emerald-300">
+          <span className="mt-1 flex items-center gap-1 font-semibold text-profit">
             <BadgeCheck size={13} /> Đang hưởng · Sẵn sàng mở rộng
           </span>
         )}
       </div>
 
       {pending && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 p-2.5 text-xs text-amber-200">
+        <div className="flex items-center gap-2 rounded-lg border border-line bg-usd/10 p-2.5 text-xs text-usd">
           <Hourglass size={14} />
           Đang xét visa {VISA_TYPES[pending.type].label} · còn {Math.max(1, Math.ceil((pending.decidesAt - now) / DAY_MS))} ngày · tỷ lệ{' '}
           {formatPercent(pending.chance * 100, 0)}
@@ -191,13 +187,13 @@ function CountryVisaCard({ country, state, netWorth, onApply }: CountryVisaCardP
           const chance = visaChance(state, country.id, type, netWorth);
           const eligible = chance > 0;
           return (
-            <div key={type} className="flex items-center gap-2 rounded-xl border border-slate-800/80 bg-slate-950/40 px-3 py-2">
+            <div key={type} className="flex items-center gap-2 rounded-lg border border-line bg-inset px-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">Visa {visa.label}</div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-muted">
                   {eligible ? (
                     <>
-                      Tỷ lệ đậu <span className="num text-emerald-300">{formatPercent(chance * 100, 0)}</span>
+                      Tỷ lệ đậu <span className="num text-profit">{formatPercent(chance * 100, 0)}</span>
                     </>
                   ) : (
                     `Cần tài sản ≥ ${formatVnd(country.investorMinWorth, true)}`
@@ -205,7 +201,7 @@ function CountryVisaCard({ country, state, netWorth, onApply }: CountryVisaCardP
                 </div>
               </div>
               {owned ? (
-                <span className="chip bg-emerald-500/15 text-emerald-300">
+                <span className="chip bg-profit/10 text-profit">
                   <BadgeCheck size={12} /> Đã cấp
                 </span>
               ) : (

@@ -68,16 +68,16 @@ export function ProfileModal(props: ProfileModalProps) {
 
           <section className="card p-4">
             <h3 className="mb-3 flex items-center gap-2 font-bold">
-              <Flag size={16} className="text-amber-300" /> Nhật ký cột mốc cuộc đời
+              <Flag size={16} className="text-usd" /> Nhật ký cột mốc cuộc đời
             </h3>
             <ol className="max-h-80 overflow-y-auto pl-2">
               {profile.milestones.map((milestone) => (
-                <li key={milestone.id} className="relative border-l border-slate-700/80 pb-3 pl-4 last:pb-0">
-                  <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]" />
+                <li key={milestone.id} className="relative border-l border-line pb-3 pl-4 last:pb-0">
+                  <span className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-usd" />
                   <div className="text-sm">
-                    <span className="font-semibold text-amber-200">Năm {milestone.age} tuổi:</span> {milestone.text}
+                    <span className="font-semibold text-usd">Năm {milestone.age} tuổi:</span> {milestone.text}
                   </div>
-                  <div className="text-[11px] text-slate-500">{formatGameDate(milestone.time)}</div>
+                  <div className="text-[11px] text-muted">{formatGameDate(milestone.time)}</div>
                 </li>
               ))}
             </ol>
@@ -127,10 +127,10 @@ function IdentityCard({ profile, level, title, onUpdate }: IdentityCardProps) {
   const creditRatio = (profile.creditScore - PROFILE.creditMin) / (PROFILE.creditMax - PROFILE.creditMin);
 
   return (
-    <div className="overflow-hidden rounded-3xl border border-violet-500/30 bg-gradient-to-br from-violet-500/15 via-slate-900 to-slate-950 shadow-xl">
-      <div className="flex items-center justify-between border-b border-violet-500/20 bg-violet-500/10 px-4 py-2">
-        <span className="label text-violet-200">Căn cước doanh nhân · TP.HCM</span>
-        <button className="chip bg-slate-800/80 text-slate-200 hover:bg-slate-700" onClick={() => (editing ? saveEdits() : setEditing(true))}>
+    <div className="overflow-hidden rounded-lg border border-line bg-surface">
+      <div className="flex items-center justify-between border-b border-line bg-inset px-4 py-2">
+        <span className="label text-fg">Căn cước doanh nhân · TP.HCM</span>
+        <button className="chip bg-inset text-fg hover:bg-line" onClick={() => (editing ? saveEdits() : setEditing(true))}>
           {editing ? <Check size={12} /> : <Pencil size={12} />} {editing ? 'Lưu' : 'Sửa'}
         </button>
       </div>
@@ -138,9 +138,9 @@ function IdentityCard({ profile, level, title, onUpdate }: IdentityCardProps) {
       <div className="space-y-4 p-4">
         <div className="flex items-center gap-4">
           <div className="relative">
-            <Avatar src={profile.avatar} size={96} className="ring-4 ring-violet-500/40" />
+            <Avatar src={profile.avatar} size={96} className="" />
             <button
-              className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full bg-amber-400 text-slate-950 shadow-lg"
+              className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border border-line bg-surface text-fg"
               onClick={() => setPicking((value) => !value)}
               aria-label="Đổi ảnh đại diện"
             >
@@ -151,21 +151,21 @@ function IdentityCard({ profile, level, title, onUpdate }: IdentityCardProps) {
             {editing ? (
               <input className="input" value={draft.fullName} maxLength={40} onChange={(event) => setDraft({ ...draft, fullName: event.target.value })} />
             ) : (
-              <h3 className="truncate text-xl font-extrabold">{profile.fullName}</h3>
+              <h3 className="truncate text-xl font-bold">{profile.fullName}</h3>
             )}
-            <div className="mt-1 text-sm text-amber-200">{title}</div>
-            <span className="chip mt-1.5 bg-violet-500/20 text-violet-200">Cấp {level}</span>
+            <div className="mt-1 text-sm text-usd">{title}</div>
+            <span className="chip mt-1.5 bg-inset text-fg">Cấp {level}</span>
           </div>
         </div>
 
         {picking && (
-          <div className="space-y-2 rounded-2xl border border-slate-700/70 bg-slate-950/60 p-3">
+          <div className="space-y-2 rounded-lg border border-line bg-inset p-3">
             <AvatarPresetGrid value={profile.avatar} onChange={(avatar) => onUpdate({ avatar })} />
             <label className="btn-ghost w-full cursor-pointer py-1.5 text-xs">
               <Camera size={14} /> Tải ảnh từ máy (tự nén 128×128)
               <input type="file" accept="image/*" className="hidden" onChange={onUpload} />
             </label>
-            {uploadError && <p className="text-xs text-rose-300">{uploadError}</p>}
+            {uploadError && <p className="text-xs text-loss">{uploadError}</p>}
           </div>
         )}
 
@@ -222,25 +222,25 @@ function IdentityCard({ profile, level, title, onUpdate }: IdentityCardProps) {
           />
         </dl>
 
-        <div className="rounded-2xl border border-slate-700/70 bg-slate-950/50 p-3">
+        <div className="rounded-lg border border-line bg-inset p-3">
           <div className="flex items-center justify-between">
             <span className="label flex items-center gap-1.5">
               <ShieldCheck size={12} /> Điểm tín dụng
             </span>
-            <span className="chip bg-emerald-500/15 text-emerald-300">{creditTone(profile.creditScore)}</span>
+            <span className="chip bg-profit/10 text-profit">{creditTone(profile.creditScore)}</span>
           </div>
-          <div className="num mt-1 text-3xl text-slate-100">{profile.creditScore}</div>
-          <div className="relative mt-2 h-2 rounded-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400">
+          <div className="num mt-1 text-3xl text-fg">{profile.creditScore}</div>
+          <div className="relative mt-2 h-1.5 rounded bg-line">
             <span
-              className="absolute -top-1 h-4 w-1.5 -translate-x-1/2 rounded-full bg-white shadow"
+              className="absolute -top-1 h-4 w-1.5 -translate-x-1/2 rounded-md bg-white"
               style={{ left: `${Math.min(100, Math.max(0, creditRatio * 100))}%` }}
             />
           </div>
-          <div className="num mt-1 flex justify-between text-[10px] text-slate-500">
+          <div className="num mt-1 flex justify-between text-[10px] text-muted">
             <span>{PROFILE.creditMin}</span>
             <span>{PROFILE.creditMax}</span>
           </div>
-          <p className="mt-1 text-[11px] text-slate-500">Tăng khi danh mục có lãi mỗi ngày, thắng đấu giá; giảm khi bán tháo cho ngân hàng.</p>
+          <p className="mt-1 text-[11px] text-muted">Tăng khi danh mục có lãi mỗi ngày, thắng đấu giá; giảm khi bán tháo cho ngân hàng.</p>
         </div>
       </div>
     </div>
@@ -250,9 +250,9 @@ function IdentityCard({ profile, level, title, onUpdate }: IdentityCardProps) {
 function InfoRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: ReactNode }) {
   return (
     <div className="flex items-center gap-3">
-      <Icon size={15} className="shrink-0 text-slate-500" />
-      <dt className="w-24 shrink-0 text-slate-400">{label}</dt>
-      <dd className="min-w-0 flex-1 truncate font-semibold text-slate-100">{value}</dd>
+      <Icon size={15} className="shrink-0 text-muted" />
+      <dt className="w-24 shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 flex-1 truncate font-semibold text-fg">{value}</dd>
     </div>
   );
 }
@@ -260,28 +260,28 @@ function InfoRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string
 /** Hộ chiếu Việt Nam với các dấu visa đã được cấp. */
 function PassportCard({ passport, name }: { passport: PassportState; name: string }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-emerald-700/50 bg-gradient-to-br from-emerald-900/60 via-slate-900 to-slate-950 p-4 shadow-xl">
+    <section className="overflow-hidden rounded-lg border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <div className="label text-emerald-200/80">Hộ chiếu · Cộng hoà XHCN Việt Nam</div>
+          <div className="label text-profit">Hộ chiếu · Cộng hoà XHCN Việt Nam</div>
           <div className="font-bold">{name}</div>
         </div>
-        <span className="chip bg-emerald-500/15 text-emerald-200">
+        <span className="chip bg-profit/10 text-profit">
           Visa Score <span className="num">{passport.visaScore}</span>
         </span>
       </div>
       {passport.stamps.length === 0 ? (
-        <p className="mt-3 text-xs text-slate-400">Chưa có dấu visa. Mở Bản đồ → Visa & Hộ chiếu để nộp hồ sơ.</p>
+        <p className="mt-3 text-xs text-muted">Chưa có dấu visa. Mở Bản đồ → Visa & Hộ chiếu để nộp hồ sơ.</p>
       ) : (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
           {passport.stamps.map((stamp, index) => (
             <div
               key={stamp.id}
-              className="rounded-xl border-2 border-dashed border-rose-400/60 px-2 py-1.5 text-center text-rose-200"
+              className="rounded-lg border-2 border-dashed border-line px-2 py-1.5 text-center text-loss"
               style={{ transform: `rotate(${(index % 3) * 3 - 3}deg)` }}
             >
               <Stamp size={14} className="mx-auto" />
-              <div className="text-[11px] font-extrabold uppercase">{COUNTRY_MAP[stamp.country].name}</div>
+              <div className="text-[11px] font-bold uppercase">{COUNTRY_MAP[stamp.country].name}</div>
               <div className="text-[10px]">
                 {VISA_TYPES[stamp.type].label} · {formatGameDate(stamp.issuedAt)}
               </div>

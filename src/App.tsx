@@ -73,7 +73,7 @@ export default function App() {
   const openExchange = () => setModal('exchange');
 
   return (
-    <div className="flex h-full flex-col bg-[#070B14]">
+    <div className="flex h-full flex-col bg-app">
       <TopHud
         profile={state.profile}
         title={derived.title}
@@ -131,7 +131,7 @@ export default function App() {
             />
           </>
         ) : (
-          <div className="h-full overflow-y-auto pb-28">
+          <div className="h-full overflow-y-auto pb-6">
             {tab === 'assets' && (
               <TabbedHub
                 tabs={[
@@ -303,7 +303,7 @@ export default function App() {
 
       <Dialog
         open={moveRequest !== null}
-        icon={<MapPinned className="text-emerald-400" />}
+        icon={<MapPinned className="text-profit" />}
         title="Di chuyển trạm quản lý?"
         confirmLabel={moveFee > 0 ? `Di chuyển • ${formatVnd(moveFee, true)}` : 'Di chuyển miễn phí'}
         confirmDisabled={moveFee > state.player.cash}
@@ -313,17 +313,17 @@ export default function App() {
           setMoveRequest(null);
         }}
       >
-        {moveRequest?.label && <p className="mb-2 line-clamp-2 font-semibold text-slate-100">{moveRequest.label}</p>}
+        {moveRequest?.label && <p className="mb-2 line-clamp-2 font-semibold text-fg">{moveRequest.label}</p>}
         <p>
           Khoảng cách {formatDistance(moveDistance)}. Radar sẽ quét lại địa điểm thật tại vị trí mới.
           {moveFee > 0 ? ` Phí di chuyển xa: ${formatVnd(moveFee, true)}.` : ' Trong bán kính 2 km – miễn phí.'}
         </p>
-        {moveFee > state.player.cash && <p className="mt-2 text-rose-400">Không đủ tiền mặt.</p>}
+        {moveFee > state.player.cash && <p className="mt-2 text-loss">Không đủ tiền mặt.</p>}
       </Dialog>
 
       <Dialog
         open={game.offlineReport !== null}
-        icon={<Moon className="text-amber-300" />}
+        icon={<Moon className="text-usd" />}
         title="Báo cáo thu nhập khi vắng mặt"
         confirmLabel="Tuyệt vời!"
         tone="gold"
@@ -335,21 +335,21 @@ export default function App() {
               Bạn đã vắng mặt {formatDuration(game.offlineReport.realSeconds)}. Lịch game đã chạy thêm {formatGameDuration(game.offlineReport.gameMs)} (tối
               đa 12 giờ game).
             </p>
-            <div className="num space-y-1 rounded-xl bg-white/5 p-3 text-left text-sm">
+            <div className="num space-y-1 rounded-lg bg-inset p-3 text-left text-sm">
               <div className="flex justify-between">
                 <span>Tiền thuê</span>
-                <span className="text-emerald-400">+{formatVnd(game.offlineReport.rent, true)}</span>
+                <span className="text-profit">+{formatVnd(game.offlineReport.rent, true)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Bảo trì & thuế</span>
-                <span className="text-rose-400">-{formatVnd(game.offlineReport.maintenance, true)}</span>
+                <span className="text-loss">-{formatVnd(game.offlineReport.maintenance, true)}</span>
               </div>
-              <div className="flex justify-between border-t border-white/10 pt-1">
+              <div className="flex justify-between border-t border-line pt-1">
                 <span>Lợi nhuận ròng</span>
-                <span className="text-emerald-300">+{formatVnd(game.offlineReport.net, true)}</span>
+                <span className="text-profit">+{formatVnd(game.offlineReport.net, true)}</span>
               </div>
             </div>
-            <p className="text-xs text-slate-400">Đã cộng thẳng vào tiền mặt.</p>
+            <p className="text-xs text-muted">Đã cộng thẳng vào tiền mặt.</p>
           </div>
         )}
       </Dialog>

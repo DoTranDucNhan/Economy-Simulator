@@ -94,14 +94,14 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
           <span className={`chip ${tierStyle.bg} ${tierStyle.text}`}>
             Hạng {config.tier} · {tierStyle.label}
           </span>
-          <span className="chip bg-white/10 text-slate-200">{config.label}</span>
+          <span className="chip bg-inset text-fg">{config.label}</span>
           {distance !== null && (
-            <span className="chip bg-white/5 text-slate-400">
+            <span className="chip bg-inset text-muted">
               <MapPin size={10} /> {formatDistance(distance)}
             </span>
           )}
-          <span className="chip bg-white/5 text-slate-500">{SOURCE_LABELS[poi.source]}</span>
-          {poi.address && <span className="w-full truncate pt-0.5 text-slate-500">{poi.address}</span>}
+          <span className="chip bg-inset text-muted">{SOURCE_LABELS[poi.source]}</span>
+          {poi.address && <span className="w-full truncate pt-0.5 text-muted">{poi.address}</span>}
         </div>
       }
       footer={
@@ -122,18 +122,18 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
           hint="Trước giảm trừ Kế toán"
         />
       </div>
-      <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+      <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted">
         <Clock size={11} /> Giá đã gồm lạm phát (CPI {ctx.cpi.toFixed(3)}) · 1 ngày game = 6 phút thực ở 1x
       </p>
 
       <OwnershipBar player={ownership} ai={poi.aiOwnedPercent} />
 
       {pending && owned && (
-        <div className="flex items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-400/10 p-3">
-          <FileText className="text-amber-300" size={22} />
+        <div className="flex items-center gap-3 rounded-lg border border-line bg-usd/10 p-3">
+          <FileText className="text-usd" size={22} />
           <div className="flex-1 text-sm">
-            <div className="font-semibold text-amber-200">Đang làm giấy tờ</div>
-            <div className="num text-xs text-amber-200/70">
+            <div className="font-semibold text-usd">Đang làm giấy tờ</div>
+            <div className="num text-xs text-usd">
               Còn {formatGameDuration(remainingMs)} (~{formatDuration(realSecondsFor(remainingMs, speed))})
             </div>
           </div>
@@ -147,7 +147,7 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
         <div className="card space-y-3 p-4">
           <div className="flex items-end justify-between">
             <span className="label">Cổ phần muốn mua</span>
-            <span className="num text-2xl text-emerald-400">{formatPercent(safePercent)}</span>
+            <span className="num text-2xl text-profit">{formatPercent(safePercent)}</span>
           </div>
           <input
             type="range"
@@ -164,11 +164,11 @@ export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
                 {value}%
               </button>
             ))}
-            <button className="btn-ghost flex-1 px-0 py-1 text-xs text-emerald-300" onClick={() => setPercent(maxBuy)}>
+            <button className="btn-ghost flex-1 px-0 py-1 text-xs text-profit" onClick={() => setPercent(maxBuy)}>
               MAX {formatPercent(maxBuy)}
             </button>
           </div>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-muted">
             Còn lại {formatPercent(available)} · Tối đa theo ngân sách {formatPercent(Math.min(cashLimit, available))}
           </p>
         </div>
@@ -209,19 +209,19 @@ function OwnershipBar({ player, ai }: { player: number; ai: number }) {
   const free = Math.max(0, 100 - player - ai);
   return (
     <div>
-      <div className="flex h-3 overflow-hidden rounded-full bg-white/10">
-        <div className="bg-emerald-400" style={{ width: `${player}%` }} />
-        <div className="bg-violet-500/80" style={{ width: `${ai}%` }} />
+      <div className="flex h-3 overflow-hidden rounded-md bg-inset">
+        <div className="bg-profit" style={{ width: `${player}%` }} />
+        <div className="bg-inset" style={{ width: `${ai}%` }} />
       </div>
       <div className="mt-1.5 flex justify-between text-[11px]">
-        <span className="flex items-center gap-1 text-emerald-300">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" /> Bạn {formatPercent(player)}
+        <span className="flex items-center gap-1 text-profit">
+          <span className="h-2 w-2 rounded-full bg-profit" /> Bạn {formatPercent(player)}
         </span>
-        <span className="flex items-center gap-1 text-violet-300">
-          <span className="h-2 w-2 rounded-full bg-violet-500" /> Nhà đầu tư AI {formatPercent(ai)}
+        <span className="flex items-center gap-1 text-fg">
+          <span className="h-2 w-2 rounded-full bg-accent" /> Nhà đầu tư AI {formatPercent(ai)}
         </span>
-        <span className="flex items-center gap-1 text-slate-400">
-          <span className="h-2 w-2 rounded-full bg-slate-500" /> Còn lại {formatPercent(free)}
+        <span className="flex items-center gap-1 text-muted">
+          <span className="h-2 w-2 rounded-full bg-subtle" /> Còn lại {formatPercent(free)}
         </span>
       </div>
     </div>

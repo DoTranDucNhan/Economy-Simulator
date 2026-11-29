@@ -46,12 +46,12 @@ export function BankPanel(props: BankPanelProps) {
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 pb-4">
       {/* Ngoại hối */}
-      <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-slate-900/90 p-4 shadow-xl">
+      <section className="flex flex-wrap items-center gap-4 rounded-lg border border-line bg-surface p-4">
         <UsdBillSvg size={44} />
         <div className="min-w-0 flex-1">
           <div className="label">Ngoại hối USD/VNĐ</div>
-          <div className="num text-2xl text-amber-200">{formatVnd(macro.usdRate)}</div>
-          <div className={`flex items-center gap-1 text-xs font-semibold ${change >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <div className="num text-2xl text-usd">{formatVnd(macro.usdRate)}</div>
+          <div className={`flex items-center gap-1 text-xs font-semibold ${change >= 0 ? 'text-profit' : 'text-loss'}`}>
             {change >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />} {formatPercent(change * 100, 2)} hôm nay
           </div>
         </div>
@@ -65,9 +65,9 @@ export function BankPanel(props: BankPanelProps) {
         {/* Tiết kiệm */}
         <section className="card space-y-3 p-4">
           <h2 className="flex items-center gap-2 font-bold">
-            <PiggyBank size={18} className="text-cyan-300" /> Gửi tiết kiệm
+            <PiggyBank size={18} className="text-fg" /> Gửi tiết kiệm
           </h2>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/60 p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-inset p-1">
             {(['vnd', 'usd'] as Currency[]).map((item) => (
               <button
                 key={item}
@@ -75,7 +75,7 @@ export function BankPanel(props: BankPanelProps) {
                   setCurrency(item);
                   setDepositAmount('');
                 }}
-                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold ${currency === item ? 'bg-slate-100 text-slate-950' : 'text-slate-400'}`}
+                className={`flex items-center justify-center gap-2 rounded-lg py-2 text-sm font-semibold ${currency === item ? 'bg-accent text-fg' : 'text-muted'}`}
               >
                 {item === 'vnd' ? <VndBillSvg size={18} /> : <UsdBillSvg size={18} />}
                 {item === 'vnd' ? `VNĐ ${formatPercent(BANK.vndRate * 100 + savingsBonus * 100, 1)}` : `USD ${formatPercent(BANK.usdRate * 100 + savingsBonus * 100, 1)}`}
@@ -91,14 +91,14 @@ export function BankPanel(props: BankPanelProps) {
           />
           <div className="grid grid-cols-3 gap-2">
             {BANK.terms.map((days) => (
-              <button key={days} className={`btn py-1.5 text-xs ${term === days ? 'bg-cyan-400 text-slate-950' : 'btn-ghost'}`} onClick={() => setTerm(days)}>
+              <button key={days} className={`btn py-1.5 text-xs ${term === days ? 'bg-accent text-fg' : 'btn-ghost'}`} onClick={() => setTerm(days)}>
                 {days} ngày
               </button>
             ))}
           </div>
-          <div className="flex justify-between text-xs text-slate-400">
+          <div className="flex justify-between text-xs text-muted">
             <span>Lãi dự kiến khi đáo hạn</span>
-            <span className="num text-emerald-300">
+            <span className="num text-profit">
               {currency === 'vnd' ? formatVnd(depositValue * depositRate * (term / 365)) : formatUsd(depositValue * depositRate * (term / 365), true)}
             </span>
           </div>
@@ -106,22 +106,22 @@ export function BankPanel(props: BankPanelProps) {
             Mở sổ tiết kiệm
           </button>
           <ul className="space-y-2">
-            {deposits.length === 0 && <li className="text-center text-xs text-slate-500">Chưa có sổ tiết kiệm.</li>}
+            {deposits.length === 0 && <li className="text-center text-xs text-muted">Chưa có sổ tiết kiệm.</li>}
             {deposits.map((deposit) => {
               const progress = (now - deposit.startedAt) / (deposit.maturesAt - deposit.startedAt);
               return (
-                <li key={deposit.id} className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3">
+                <li key={deposit.id} className="rounded-lg border border-line bg-inset p-3">
                   <div className="flex items-center justify-between gap-2 text-sm">
                     <span className="flex items-center gap-2">
                       {deposit.currency === 'vnd' ? <VndBillSvg size={18} /> : <UsdBillSvg size={18} />}
                       <span className="num">{deposit.currency === 'vnd' ? formatVnd(deposit.principal, true) : formatUsd(deposit.principal, true)}</span>
                     </span>
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-muted">
                       {formatPercent(deposit.rate * 100, 1)} · đáo hạn {formatGameDate(deposit.maturesAt)}
                     </span>
                   </div>
-                  <ProgressBar value={progress} max={1} className="mt-2 h-1.5" barClassName="bg-gradient-to-r from-cyan-400 to-emerald-400" />
-                  <button className="mt-2 text-[11px] text-rose-300 hover:text-rose-200" onClick={() => props.onWithdraw(deposit.id)}>
+                  <ProgressBar value={progress} max={1} className="mt-2 h-1.5" barClassName="bg-accent" />
+                  <button className="mt-2 text-[11px] text-loss hover:text-loss" onClick={() => props.onWithdraw(deposit.id)}>
                     Rút trước hạn (mất lãi)
                   </button>
                 </li>
@@ -133,7 +133,7 @@ export function BankPanel(props: BankPanelProps) {
         {/* Vay thế chấp */}
         <section className="card space-y-3 p-4">
           <h2 className="flex items-center gap-2 font-bold">
-            <Landmark size={18} className="text-blue-300" /> Vay thế chấp BĐS
+            <Landmark size={18} className="text-fg" /> Vay thế chấp BĐS
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <KpiCard tone="blue" icon={HandCoins} label="Hạn mức còn lại" value={formatVnd(limit, true)} hint="50% giá trị BĐS" />
@@ -148,32 +148,32 @@ export function BankPanel(props: BankPanelProps) {
           />
           <div className="grid grid-cols-3 gap-2">
             {BANK.loanTerms.map((months) => (
-              <button key={months} className={`btn py-1.5 text-xs ${loanTerm === months ? 'bg-blue-400 text-slate-950' : 'btn-ghost'}`} onClick={() => setLoanTerm(months)}>
+              <button key={months} className={`btn py-1.5 text-xs ${loanTerm === months ? 'bg-accent text-fg' : 'btn-ghost'}`} onClick={() => setLoanTerm(months)}>
                 {months} tháng
               </button>
             ))}
           </div>
-          <div className="flex justify-between text-xs text-slate-400">
+          <div className="flex justify-between text-xs text-muted">
             <span>Trả góp mỗi {BANK.loanCycleDays} ngày</span>
-            <span className="num text-amber-200">{formatVnd(loanValue > 0 ? monthlyPayment(loanValue, rate, loanTerm) : 0, true)}</span>
+            <span className="num text-usd">{formatVnd(loanValue > 0 ? monthlyPayment(loanValue, rate, loanTerm) : 0, true)}</span>
           </div>
-          <button className="btn w-full bg-gradient-to-r from-blue-500 to-indigo-500 text-white" disabled={loanValue <= 0 || loanValue > limit} onClick={() => { props.onBorrow(loanValue, loanTerm); setLoanAmount(''); }}>
+          <button className="btn w-full bg-accent text-fg" disabled={loanValue <= 0 || loanValue > limit} onClick={() => { props.onBorrow(loanValue, loanTerm); setLoanAmount(''); }}>
             Giải ngân khoản vay
           </button>
-          <p className="text-[11px] text-slate-500">Tự động trừ tiền mặt mỗi kỳ. Trả đúng hạn +2 tín dụng; quá hạn phạt {formatPercent(BANK.latePenalty * 100, 0)} & -20 tín dụng.</p>
+          <p className="text-[11px] text-muted">Tự động trừ tiền mặt mỗi kỳ. Trả đúng hạn +2 tín dụng; quá hạn phạt {formatPercent(BANK.latePenalty * 100, 0)} & -20 tín dụng.</p>
           <ul className="space-y-2">
-            {loans.length === 0 && <li className="text-center text-xs text-slate-500">Không có khoản vay.</li>}
+            {loans.length === 0 && <li className="text-center text-xs text-muted">Không có khoản vay.</li>}
             {loans.map((loan) => (
-              <li key={loan.id} className={`rounded-xl border p-3 ${loan.missedPayments > 0 ? 'border-rose-500/40 bg-rose-500/10' : 'border-slate-800/80 bg-slate-950/40'}`}>
+              <li key={loan.id} className={`rounded-lg border p-3 ${loan.missedPayments > 0 ? 'border-line bg-loss/10' : 'border-line bg-inset'}`}>
                 <div className="flex items-center justify-between text-sm">
                   <span className="num">{formatVnd(loan.balance, true)}</span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-muted">
                     còn {loan.paymentsLeft} kỳ · kỳ tới {formatGameDate(loan.nextDueAt)} ({Math.max(0, Math.ceil((loan.nextDueAt - now) / DAY_MS))} ngày)
                   </span>
                 </div>
-                <ProgressBar value={loan.principal - loan.balance} max={loan.principal} className="mt-2 h-1.5" barClassName="bg-blue-400" />
+                <ProgressBar value={loan.principal - loan.balance} max={loan.principal} className="mt-2 h-1.5" barClassName="bg-accent" />
                 <div className="mt-2 flex items-center justify-between text-[11px]">
-                  <span className={loan.missedPayments > 0 ? 'text-rose-300' : 'text-slate-400'}>
+                  <span className={loan.missedPayments > 0 ? 'text-loss' : 'text-muted'}>
                     {loan.missedPayments > 0 ? `Quá hạn ${loan.missedPayments} kỳ` : `Góp ${formatVnd(loan.monthlyPayment, true)}/kỳ`}
                   </span>
                   <button className="btn-ghost px-2.5 py-1 text-[11px]" disabled={loan.balance > player.cash} onClick={() => props.onRepay(loan.id)}>
