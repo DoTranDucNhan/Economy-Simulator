@@ -17,7 +17,10 @@ export type PoiSource = 'google' | 'osm' | 'sample';
 export type SkillId = 'landlord' | 'innovator' | 'accountant' | 'explorer' | 'tycoon';
 export type UpgradeId = 'wifi' | 'security' | 'furniture' | 'ads';
 export type TabId = 'buy' | 'portfolio' | 'market' | 'skills' | 'finance';
-export type MapProvider = 'google' | 'leaflet';
+/** Nguồn dữ liệu địa điểm: Google Places (khi có key) hoặc OpenStreetMap. */
+export type PoiProvider = 'google' | 'osm';
+/** Lớp ảnh bản đồ Google: đường phố hoặc vệ tinh có nhãn. */
+export type MapStyle = 'roadmap' | 'satellite';
 export type ToastTone = 'success' | 'error' | 'info' | 'gold';
 export type SoundId = 'coin' | 'purchase' | 'auction' | 'levelUp' | 'error' | 'click' | 'notify';
 
@@ -146,6 +149,7 @@ export interface GameStats {
 export interface GameSettings {
   sound: boolean;
   gpsAsked: boolean;
+  mapStyle: MapStyle;
 }
 
 export interface OfflineReport {

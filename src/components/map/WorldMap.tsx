@@ -1,14 +1,18 @@
-import { Layers, Loader2, LocateFixed, Radar, RefreshCw, Search } from 'lucide-react';
+import { Info, Loader2, LocateFixed, Map as MapIcon, Radar, RefreshCw, Satellite, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { geocodeAddress } from '../../services/mapService';
-import type { LatLng, MapProvider, OwnedProperty, PropertyPOI } from '../../types/game';
+import { REGION_NAME } from '../../config/region';
+import { MAP_TILES, geocodeAddress, mapConfig } from '../../services/mapService';
+import type { LatLng, MapStyle, OwnedProperty, PropertyPOI } from '../../types/game';
 import { formatDistance } from '../../utils/format';
-import { GoogleMap } from './GoogleMap';
+import { GooglePlacesBridge } from './GooglePlacesBridge';
 import { LeafletMap } from './LeafletMap';
 import { PIN_STYLES, buildPins, type MapPin } from './pins';
 
 interface WorldMapProps {
-  provider: MapProvider;
+  /** Có nạp Google Places (khi có API key và chưa lỗi). */
+  useGooglePlaces: boolean;
+  mapStyle: MapStyle;
+  onToggleMapStyle: () => void;
   center: LatLng;
   radius: number;
   pois: PropertyPOI[];
@@ -26,7 +30,7 @@ interface WorldMapProps {
 }
 
 export function WorldMap(props: WorldMapProps) {
-  const { provider, center, radius, pois, properties, now, selectedId, loading, note } = props;
+  const { useGooglePlaces, mapStyle, center, radius, pois, properties, now, selectedId, loading, note } = props;
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
@@ -42,7 +46,7 @@ export function WorldMap(props: WorldMapProps) {
     try {
       const result = await geocodeAddress(query);
       if (result) props.onRequestMove(result, result.label);
-      else setSearchError('Không tìm thấy địa điểm.');
+      else setSearchError(`Không tìm thấy địa điểm trong ${REGION_NAME}.`);
     } catch {
       setSearchError('Lỗi tìm kiếm, thử lại sau.');
     } finally {
@@ -50,14 +54,21 @@ export function WorldMap(props: WorldMapProps) {
     }
   };
 
-  const shared = { center, radius, pins, selectedId, onSelect, onMapClick: (position: LatLng) => props.onRequestMove(position) };
+  const nextStyle: MapStyle = mapStyle === 'roadmap' ? 'satellite' : 'roadmap';
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      {provider === 'google' ? (
-        <GoogleMap {...shared} onReady={props.onProviderReady} onFailed={props.onProviderFailed} />
-      ) : (
-        <LeafletMap {...shared} />
+      <LeafletMap
+        center={center}
+        radius={radius}
+        pins={pins}
+        selectedId={selectedId}
+        mapStyle={mapStyle}
+        onSelect={onSelect}
+        onMapClick={(position) => props.onRequestMove(position)}
+      />
+      {useGooglePlaces && mapConfig.googleApiKey && (
+        <GooglePlacesBridge onReady={props.onProviderReady} onFailed={props.onProviderFailed} />
       )}
 
       <form onSubmit={onSearch} className="absolute left-3 right-16 top-3 z-[500] max-w-md lg:left-[25.5rem]">
@@ -66,7 +77,7 @@ export function WorldMap(props: WorldMapProps) {
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Tìm thành phố, địa chỉ để di chuyển..."
+            placeholder="Tìm địa chỉ trong TP.HCM để di chuyển..."
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
           />
           {searching && <Loader2 size={16} className="animate-spin text-emerald-400" />}
@@ -81,19 +92,26 @@ export function WorldMap(props: WorldMapProps) {
         <MapButton label="Quét lại Radar" onClick={props.onRefresh}>
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </MapButton>
+        <MapButton label={`Chuyển sang ${MAP_TILES[nextStyle].label}`} onClick={props.onToggleMapStyle}>
+          {nextStyle === 'satellite' ? <Satellite size={18} /> : <MapIcon size={18} />}
+        </MapButton>
         <MapButton label="Chú thích" onClick={() => setShowLegend((value) => !value)}>
-          <Layers size={18} />
+          <Info size={18} />
         </MapButton>
       </div>
 
       {showLegend && (
-        <div className="absolute right-16 top-[6.5rem] z-[500] space-y-1.5 rounded-xl border border-white/10 bg-ink-900/95 p-3 text-xs shadow-lg">
+        <div className="absolute right-16 top-[9.75rem] z-[500] space-y-1.5 rounded-xl border border-white/10 bg-ink-900/95 p-3 text-xs shadow-lg">
           {Object.values(PIN_STYLES).map((style) => (
             <div key={style.label} className="flex items-center gap-2">
               <span className="h-3 w-3 rounded-full border border-white" style={{ background: style.color }} />
               {style.label}
             </div>
           ))}
+          <div className="flex items-center gap-2">
+            <span className="h-0 w-3 border-t-2 border-dashed border-amber-400" />
+            Ranh giới {REGION_NAME} (gần đúng)
+          </div>
           <p className="pt-1 text-[10px] text-slate-400">Số trên ghim = hạng địa điểm (1-4)</p>
         </div>
       )}

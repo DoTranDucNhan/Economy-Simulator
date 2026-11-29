@@ -1,5 +1,6 @@
 import { INITIAL_SKILLS, SAVE_KEY, SAVE_VERSION } from '../config/balance';
 import type { GameState } from '../types/game';
+import { isInServiceArea } from '../utils/geo';
 import { createInitialState } from './actions';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -13,11 +14,12 @@ export function normalizeSave(raw: unknown, now = Date.now()): GameState {
   const base = createInitialState(now);
   const data = raw as unknown as Partial<GameState>;
   const player = data.player ?? base.player;
+  const position = player.position && isInServiceArea(player.position) ? player.position : base.player.position;
   return {
     ...base,
     ...data,
     version: SAVE_VERSION,
-    player: { ...base.player, ...player, skills: { ...INITIAL_SKILLS, ...player.skills } },
+    player: { ...base.player, ...player, position, skills: { ...INITIAL_SKILLS, ...player.skills } },
     properties: isObject(data.properties) ? data.properties : {},
     aiOwnership: isObject(data.aiOwnership) ? data.aiOwnership : {},
     listings: Array.isArray(data.listings) ? data.listings : [],

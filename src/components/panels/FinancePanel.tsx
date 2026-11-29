@@ -2,7 +2,7 @@ import { Download, Map as MapIcon, RotateCcw, Upload, Volume2, VolumeX } from 'l
 import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { CATEGORIES } from '../../config/balance';
 import { propertyCashFlow } from '../../engine/economy';
-import type { CashFlow, GameState, MapProvider, PoiCategory, TransactionKind } from '../../types/game';
+import type { CashFlow, GameState, PoiCategory, PoiProvider, TransactionKind } from '../../types/game';
 import { formatMoney, formatSigned, formatTime } from '../../utils/format';
 import { Dialog } from '../ui/Dialog';
 import { ProgressBar, Stat } from '../ui/Stat';
@@ -12,7 +12,7 @@ interface FinancePanelProps {
   cashFlow: CashFlow;
   netWorth: number;
   now: number;
-  mapProvider: MapProvider;
+  poiProvider: PoiProvider;
   poiNote: string;
   onToggleSound: (value: boolean) => void;
   onExport: () => void;
@@ -156,7 +156,8 @@ export function FinancePanel(props: FinancePanelProps) {
         <div className="flex items-center gap-2 rounded-xl bg-white/[0.03] p-3 text-xs text-slate-400">
           <MapIcon size={16} className="text-emerald-400" />
           <span>
-            Bản đồ: <b className="text-slate-200">{props.mapProvider === 'google' ? 'Google Maps + Places' : 'Leaflet + OpenStreetMap'}</b>
+            Bản đồ: <b className="text-slate-200">Ảnh Google Maps · TP.HCM</b> · Dữ liệu địa điểm:{' '}
+            <b className="text-slate-200">{props.poiProvider === 'google' ? 'Google Places' : 'OpenStreetMap'}</b>
             {props.poiNote && ` · ${props.poiNote}`}
           </span>
         </div>

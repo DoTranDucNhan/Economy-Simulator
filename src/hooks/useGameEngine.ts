@@ -4,13 +4,15 @@ import * as actions from '../engine/actions';
 import { setSoundEnabled, playSound } from '../engine/audio';
 import { distanceMeters, moveCost, netWorth, portfolioCashFlow, vaultCapacity } from '../engine/economy';
 import { clearSave, downloadSave, loadGame, parseSave, saveGame } from '../engine/storage';
+import { REGION_NAME } from '../config/region';
 import { fetchNearbyPois, getBrowserPosition, isGoogleReady, mapConfig } from '../services/mapService';
+import { isInServiceArea } from '../utils/geo';
 import type {
   ActionResult,
   GameEvent,
   GameState,
   LatLng,
-  MapProvider,
+  PoiProvider,
   OfflineReport,
   PoiSource,
   PropertyPOI,
@@ -43,7 +45,7 @@ export function useGameEngine() {
   const [poiStatus, setPoiStatus] = useState<PoiStatus>({ loading: false, source: null, note: '' });
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
-  const [mapProvider, setMapProvider] = useState<MapProvider>(mapConfig.provider);
+  const [poiProvider, setPoiProvider] = useState<PoiProvider>(mapConfig.poiProvider);
   const [providerVersion, setProviderVersion] = useState(0);
   const toastId = useRef(0);
   const poiRequest = useRef(0);
@@ -118,7 +120,7 @@ export function useGameEngine() {
 
   const radius = SKILL_EFFECTS.radarRadius(state.player.skills.explorer);
   const { lat, lng } = state.player.position;
-  const waitingForGoogle = mapProvider === 'google' && !isGoogleReady();
+  const waitingForGoogle = poiProvider === 'google' && !isGoogleReady();
 
   const refreshPois = useCallback(async () => {
     const center = stateRef.current.player.position;
@@ -144,8 +146,8 @@ export function useGameEngine() {
   const onProviderFailed = useCallback(() => {
     if (providerFailed.current) return;
     providerFailed.current = true;
-    setMapProvider('leaflet');
-    pushToast('Google Maps lỗi API key – đã chuyển sang bản đồ OpenStreetMap miễn phí.', 'error');
+    setPoiProvider('osm');
+    pushToast('Google Places lỗi API key – đã chuyển sang dữ liệu địa điểm OpenStreetMap.', 'error');
   }, [pushToast]);
 
   const updateSettings = useCallback(
@@ -158,6 +160,10 @@ export function useGameEngine() {
     async (silent = false) => {
       try {
         const position = await getBrowserPosition();
+        if (!isInServiceArea(position)) {
+          if (!silent) pushToast(`Bạn đang ở ngoài ${REGION_NAME} – trạm quản lý giữ nguyên vị trí.`, 'info');
+          return;
+        }
         commit((current) => actions.moveStation(current, position, 0));
       } catch (error) {
         if (!silent) pushToast(`Không lấy được GPS: ${(error as Error).message}`, 'error');
@@ -192,6 +198,8 @@ export function useGameEngine() {
       locateMe: () => void locateMe(),
       refreshPois: () => void refreshPois(),
       setSound: (sound: boolean) => updateSettings({ sound }),
+      toggleMapStyle: () =>
+        updateSettings({ mapStyle: stateRef.current.settings.mapStyle === 'roadmap' ? 'satellite' : 'roadmap' }),
       exportSave: () => downloadSave(stateRef.current),
       importSave: (text: string) => {
         try {
@@ -240,10 +248,11 @@ export function useGameEngine() {
     now,
     pois: visiblePois,
     poiStatus,
-    mapProvider,
+    poiProvider,
     derived,
     toasts,
     dismissToast,
+    notify: pushToast,
     offlineReport,
     dismissOfflineReport: () => setOfflineReport(null),
     onProviderReady,

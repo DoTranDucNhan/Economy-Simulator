@@ -25,7 +25,9 @@ import type {
   TransactionKind,
   UpgradeId,
 } from '../types/game';
+import { REGION_NAME } from '../config/region';
 import { formatMoney, formatPercent } from '../utils/format';
+import { isInServiceArea } from '../utils/geo';
 import { pick, randomInt, uid } from '../utils/random';
 import {
   accruedCashFlow,
@@ -94,7 +96,7 @@ export function createInitialState(now: number, position: LatLng = DEFAULT_POSIT
       auctionsWon: 0,
       offersAccepted: 0,
     },
-    settings: { sound: true, gpsAsked: false },
+    settings: { sound: true, gpsAsked: false, mapStyle: 'roadmap' },
   };
 }
 
@@ -382,6 +384,7 @@ export function collectVault(state: GameState): ActionResult {
 }
 
 export function moveStation(state: GameState, position: LatLng, cost: number): ActionResult {
+  if (!isInServiceArea(position)) return fail(state, `Game chỉ hoạt động trong ${REGION_NAME}.`);
   if (cost > state.player.cash) return fail(state, `Cần ${formatMoney(cost)} để di chuyển xa như vậy.`);
   let next: GameState = { ...state, player: { ...state.player, cash: state.player.cash - cost, position } };
   if (cost > 0) next = logTx(next, 'move', 'Di chuyển trạm quản lý', -cost);

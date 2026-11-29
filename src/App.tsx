@@ -12,9 +12,11 @@ import { SkillsPanel } from './components/panels/SkillsPanel';
 import { Dialog } from './components/ui/Dialog';
 import { Toasts } from './components/ui/Toasts';
 import { distanceMeters, moveCost } from './engine/economy';
+import { REGION_NAME } from './config/region';
 import { useGameEngine } from './hooks/useGameEngine';
 import type { LatLng, PropertyPOI, TabId } from './types/game';
 import { formatDistance, formatDuration, formatMoney } from './utils/format';
+import { isInServiceArea } from './utils/geo';
 
 interface MoveRequest {
   position: LatLng;
@@ -33,6 +35,10 @@ export default function App() {
   const drawerTarget = drawerPoi ? game.resolvePoi(drawerOwned?.poi ?? drawerPoi) : null;
   const moveDistance = moveRequest ? distanceMeters(position, moveRequest.position) : 0;
   const moveFee = moveCost(moveDistance);
+  const requestMove = (target: LatLng, label?: string) => {
+    if (isInServiceArea(target)) setMoveRequest({ position: target, label });
+    else game.notify(`Chỉ có thể đặt trạm quản lý trong ${REGION_NAME}.`, 'error');
+  };
   const marketBadge = state.offers.length + state.listings.filter((listing) => listing.leader === 'player').length;
 
   return (
@@ -49,7 +55,9 @@ export default function App() {
         {tab === 'buy' ? (
           <>
             <WorldMap
-              provider={game.mapProvider}
+              useGooglePlaces={game.poiProvider === 'google'}
+              mapStyle={state.settings.mapStyle}
+              onToggleMapStyle={actions.toggleMapStyle}
               center={position}
               radius={derived.radius}
               pois={game.pois}
@@ -59,7 +67,7 @@ export default function App() {
               loading={game.poiStatus.loading}
               note={game.poiStatus.note}
               onSelectPoi={setDrawerPoi}
-              onRequestMove={(target, label) => setMoveRequest({ position: target, label })}
+              onRequestMove={requestMove}
               onLocate={actions.locateMe}
               onRefresh={actions.refreshPois}
               onProviderReady={game.onProviderReady}
@@ -110,7 +118,7 @@ export default function App() {
                 cashFlow={derived.cashFlow}
                 netWorth={derived.netWorth}
                 now={now}
-                mapProvider={game.mapProvider}
+                poiProvider={game.poiProvider}
                 poiNote={game.poiStatus.note}
                 onToggleSound={actions.setSound}
                 onExport={actions.exportSave}
