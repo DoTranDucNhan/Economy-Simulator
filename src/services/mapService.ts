@@ -1,6 +1,8 @@
 import { DEFAULT_POSITION } from '../config/balance';
+import { REGION_NAME, SEARCH_VIEWBOX } from '../config/region';
 import { appraisePoi, distanceMeters } from '../engine/economy';
-import type { LatLng, MapProvider, PoiCategory, PoiSource, PropertyPOI } from '../types/game';
+import type { LatLng, MapStyle, PoiCategory, PoiProvider, PoiSource, PropertyPOI } from '../types/game';
+import { isInServiceArea } from '../utils/geo';
 import { hashString, pick, randomBetween, seededRng } from '../utils/random';
 
 /* ------------------------------- Cấu hình -------------------------------- */
@@ -8,13 +10,22 @@ import { hashString, pick, randomBetween, seededRng } from '../utils/random';
 const GOOGLE_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim();
 
 export const mapConfig = {
-  provider: (GOOGLE_KEY ? 'google' : 'leaflet') as MapProvider,
+  /** Có key thì lấy POI từ Google Places, không thì từ OpenStreetMap (Overpass). */
+  poiProvider: (GOOGLE_KEY ? 'google' : 'osm') as PoiProvider,
   googleApiKey: GOOGLE_KEY,
-  googleMapId: (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID ?? '').trim() || 'DEMO_MAP_ID',
   defaultCenter: DEFAULT_POSITION,
-  tileUrl: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-  tileAttribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+  tileSubdomains: '0123',
+  tileAttribution: 'Bản đồ &copy; Google',
+};
+
+/**
+ * Ảnh tile Google Maps tải trực tiếp (không cần API key).
+ * Lưu ý: đây không phải API chính thức – chỉ phù hợp demo/dự án cá nhân, Google có thể chặn bất cứ lúc nào.
+ * lyrs=m: bản đồ đường phố · lyrs=y: vệ tinh kèm nhãn đường.
+ */
+export const MAP_TILES: Record<MapStyle, { label: string; url: string }> = {
+  roadmap: { label: 'Bản đồ', url: 'https://mt{s}.google.com/vt/lyrs=m&hl=vi&gl=VN&x={x}&y={y}&z={z}' },
+  satellite: { label: 'Vệ tinh', url: 'https://mt{s}.google.com/vt/lyrs=y&hl=vi&gl=VN&x={x}&y={y}&z={z}' },
 };
 
 const OVERPASS_ENDPOINTS = [
@@ -256,26 +267,33 @@ export function generateSamplePois(center: LatLng, radius: number, count = SAMPL
   const metersPerDegLat = 111_320;
   const metersPerDegLng = metersPerDegLat * Math.cos((center.lat * Math.PI) / 180);
   const usedNames = new Set<string>();
-  return Array.from({ length: count }, (_, index) => {
+  const pois: PropertyPOI[] = [];
+  for (let attempt = 0; attempt < count * 4 && pois.length < count; attempt += 1) {
     const category = weightedCategory(rng());
     const angle = rng() * Math.PI * 2;
     const distance = Math.sqrt(rng()) * radius * 0.95;
-    const id = `sample-${cellKey}-${index}`;
     const street = pick(rng, SAMPLE_STREETS);
     const baseName = pick(rng, SAMPLE_NAMES[category]);
+    const houseNumber = Math.round(randomBetween(rng, 1, 250));
+    const position = {
+      lat: center.lat + (Math.sin(angle) * distance) / metersPerDegLat,
+      lng: center.lng + (Math.cos(angle) * distance) / metersPerDegLng,
+    };
+    if (!isInServiceArea(position)) continue;
+    const id = `sample-${cellKey}-${attempt}`;
     const name = usedNames.has(baseName) ? `${baseName} – ${street}` : baseName;
     usedNames.add(name);
-    return {
+    pois.push({
       id,
       name,
       category,
-      address: `${Math.round(randomBetween(rng, 1, 250))} ${street}`,
-      source: 'sample' as const,
-      lat: center.lat + (Math.sin(angle) * distance) / metersPerDegLat,
-      lng: center.lng + (Math.cos(angle) * distance) / metersPerDegLng,
+      address: `${houseNumber} ${street}`,
+      source: 'sample',
+      ...position,
       ...appraisePoi(id, category),
-    };
-  });
+    });
+  }
+  return pois;
 }
 
 /* --------------------------------- Public --------------------------------- */
@@ -283,7 +301,7 @@ export function generateSamplePois(center: LatLng, radius: number, count = SAMPL
 function withinRadius(pois: PropertyPOI[], center: LatLng, radius: number): PropertyPOI[] {
   return pois
     .map((poi) => ({ poi, distance: distanceMeters(center, poi) }))
-    .filter((item) => item.distance <= radius)
+    .filter((item) => item.distance <= radius && isInServiceArea(item.poi))
     .sort((a, b) => a.distance - b.distance)
     .slice(0, MAX_POIS)
     .map((item) => item.poi);
@@ -316,23 +334,39 @@ export interface GeocodeResult extends LatLng {
   label: string;
 }
 
+/** Tìm địa chỉ, chỉ trả về kết quả nằm trong TP.HCM. */
 export async function geocodeAddress(query: string): Promise<GeocodeResult | null> {
   const text = query.trim();
   if (!text) return null;
+  const { south, west, north, east } = SEARCH_VIEWBOX;
   if (geocodingLibrary) {
     const geocoder = new geocodingLibrary.Geocoder();
-    const { results } = await geocoder.geocode({ address: text });
-    const first = results[0];
-    return first
-      ? { lat: first.geometry.location.lat(), lng: first.geometry.location.lng(), label: first.formatted_address }
-      : null;
+    const { results } = await geocoder.geocode({
+      address: `${text}, ${REGION_NAME}`,
+      bounds: { south, west, north, east },
+      componentRestrictions: { country: 'VN' },
+    });
+    const found = results
+      .map((item) => ({ lat: item.geometry.location.lat(), lng: item.geometry.location.lng(), label: item.formatted_address }))
+      .find(isInServiceArea);
+    return found ?? null;
   }
-  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=vi&q=${encodeURIComponent(text)}`;
-  const response = await fetch(url, { headers: { Accept: 'application/json' } });
+  const params = new URLSearchParams({
+    format: 'json',
+    limit: '5',
+    'accept-language': 'vi',
+    countrycodes: 'vn',
+    bounded: '1',
+    viewbox: `${west},${north},${east},${south}`,
+    q: text,
+  });
+  const response = await fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } });
   if (!response.ok) return null;
   const data = (await response.json()) as { lat: string; lon: string; display_name: string }[];
-  const first = data[0];
-  return first ? { lat: Number(first.lat), lng: Number(first.lon), label: first.display_name } : null;
+  const found = data
+    .map((item) => ({ lat: Number(item.lat), lng: Number(item.lon), label: item.display_name }))
+    .find(isInServiceArea);
+  return found ?? null;
 }
 
 export function getBrowserPosition(): Promise<LatLng> {

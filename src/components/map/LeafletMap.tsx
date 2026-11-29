@@ -1,8 +1,9 @@
 import L from 'leaflet';
 import { useEffect, useMemo, useState } from 'react';
-import { Circle, MapContainer, Marker, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
-import { mapConfig, metersToPixels, radarViewPadding } from '../../services/mapService';
-import type { LatLng } from '../../types/game';
+import { Circle, MapContainer, Marker, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from 'react-leaflet';
+import { REGION_BOUNDS, REGION_MIN_ZOOM, REGION_POLYGONS } from '../../config/region';
+import { MAP_TILES, mapConfig, metersToPixels, radarViewPadding } from '../../services/mapService';
+import type { LatLng, MapStyle } from '../../types/game';
 import { PIN_STYLES, pinGlyph, type MapPin } from './pins';
 
 interface LeafletMapProps {
@@ -10,11 +11,26 @@ interface LeafletMapProps {
   radius: number;
   pins: MapPin[];
   selectedId: string | null;
+  mapStyle: MapStyle;
   onSelect: (pin: MapPin) => void;
   onMapClick: (position: LatLng) => void;
 }
 
 const MAX_SWEEP_PX = 3000;
+
+const MAX_BOUNDS = L.latLngBounds([REGION_BOUNDS.south, REGION_BOUNDS.west], [REGION_BOUNDS.north, REGION_BOUNDS.east]);
+
+/** Vòng ngoài phủ tối mọi thứ, các đa giác TP.HCM là "lỗ" để vùng chơi sáng rõ. */
+const OUTSIDE_RING: [number, number][] = [
+  [REGION_BOUNDS.south - 3, REGION_BOUNDS.west - 3],
+  [REGION_BOUNDS.south - 3, REGION_BOUNDS.east + 3],
+  [REGION_BOUNDS.north + 3, REGION_BOUNDS.east + 3],
+  [REGION_BOUNDS.north + 3, REGION_BOUNDS.west - 3],
+];
+const REGION_MASK: [number, number][][] = [
+  OUTSIDE_RING,
+  ...REGION_POLYGONS.map((polygon) => polygon.map((point): [number, number] => [point.lat, point.lng])),
+];
 
 const stationIcon = L.divIcon({ className: '', html: '<div class="station-pin"></div>', iconSize: [22, 22], iconAnchor: [11, 11] });
 
@@ -72,10 +88,30 @@ function RadarSweep({ center, radius }: { center: LatLng; radius: number }) {
   return <Marker position={[center.lat, center.lng]} icon={icon} interactive={false} zIndexOffset={-1000} />;
 }
 
-export function LeafletMap({ center, radius, pins, selectedId, onSelect, onMapClick }: LeafletMapProps) {
+export function LeafletMap({ center, radius, pins, selectedId, mapStyle, onSelect, onMapClick }: LeafletMapProps) {
   return (
-    <MapContainer center={[center.lat, center.lng]} zoom={15} zoomControl={false} className="h-full w-full" worldCopyJump>
-      <TileLayer url={mapConfig.tileUrl} attribution={mapConfig.tileAttribution} subdomains="abcd" maxZoom={20} />
+    <MapContainer
+      center={[center.lat, center.lng]}
+      zoom={15}
+      minZoom={REGION_MIN_ZOOM}
+      maxBounds={MAX_BOUNDS}
+      maxBoundsViscosity={1}
+      zoomControl={false}
+      className="h-full w-full"
+    >
+      <TileLayer
+        key={mapStyle}
+        url={MAP_TILES[mapStyle].url}
+        attribution={mapConfig.tileAttribution}
+        subdomains={mapConfig.tileSubdomains}
+        maxZoom={20}
+        bounds={MAX_BOUNDS}
+      />
+      <Polygon
+        positions={REGION_MASK}
+        interactive={false}
+        pathOptions={{ color: '#f59e0b', weight: 2, dashArray: '8 6', fillColor: '#0b1220', fillOpacity: 0.45 }}
+      />
       <ViewController center={center} radius={radius} />
       <ClickHandler onMapClick={onMapClick} />
       <Circle
