@@ -1,0 +1,168 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    @apply bg-ink-950 font-sans text-slate-100 antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2a3a5a transparent;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-white/5 bg-ink-850/90 shadow-lg shadow-black/20;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition
+      active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100;
+  }
+
+  .btn-primary {
+    @apply btn bg-emerald-500 text-ink-950 hover:bg-emerald-400;
+  }
+
+  .btn-gold {
+    @apply btn bg-amber-400 text-ink-950 hover:bg-amber-300;
+  }
+
+  .btn-danger {
+    @apply btn bg-rose-500/90 text-white hover:bg-rose-500;
+  }
+
+  .btn-ghost {
+    @apply btn bg-white/5 text-slate-200 hover:bg-white/10;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold;
+  }
+
+  .label {
+    @apply text-[11px] font-medium uppercase tracking-wide text-slate-400;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .range {
+    @apply h-2 w-full cursor-pointer appearance-none rounded-full bg-ink-700;
+  }
+
+  .range::-webkit-slider-thumb {
+    @apply h-5 w-5 appearance-none rounded-full border-2 border-ink-950 bg-emerald-400 shadow;
+  }
+
+  .range::-moz-range-thumb {
+    @apply h-5 w-5 rounded-full border-2 border-ink-950 bg-emerald-400;
+  }
+}
+
+/* ---------------------------- Radar trên bản đồ ---------------------------- */
+
+.radar-sweep {
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, rgba(16, 185, 129, 0) 0deg, rgba(16, 185, 129, 0) 300deg, rgba(16, 185, 129, 0.35) 360deg);
+  animation: radar-spin 4s linear infinite;
+  pointer-events: none;
+}
+
+.station-pin {
+  position: relative;
+  width: 22px;
+  height: 22px;
+}
+
+.station-pin::before,
+.station-pin::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+}
+
+.station-pin::before {
+  background: #10b981;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.6), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.station-pin::after {
+  background: rgba(16, 185, 129, 0.45);
+  animation: station-pulse 1.8s ease-out infinite;
+  z-index: -1;
+}
+
+.poi-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s ease;
+  cursor: pointer;
+}
+
+.poi-pin:hover,
+.poi-pin.is-selected {
+  transform: scale(1.3);
+}
+
+.poi-pin.is-selected {
+  box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.7), 0 3px 8px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes radar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes station-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+.leaflet-container {
+  background: #dfe6ee;
+  font-family: inherit;
+}
+
+.leaflet-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-tooltip.poi-tooltip {
+  @apply rounded-lg border-0 bg-ink-900 px-2 py-1 text-xs font-semibold text-white shadow-lg;
+}
+
+.leaflet-tooltip.poi-tooltip::before {
+  display: none;
+}
