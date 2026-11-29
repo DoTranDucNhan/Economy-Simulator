@@ -19,13 +19,13 @@ interface StatProps {
 
 export function Stat({ label, value, hint, tone = 'default', icon }: StatProps) {
   return (
-    <div className="rounded-xl bg-white/[0.03] p-3">
+    <div className="rounded-xl border border-slate-800/80 bg-slate-950/40 p-3">
       <div className="label flex items-center gap-1">
         {icon}
         {label}
       </div>
-      <div className={`num mt-1 text-base font-bold ${TONES[tone]}`}>{value}</div>
-      {hint && <div className="mt-0.5 text-[11px] text-slate-500">{hint}</div>}
+      <div className={`num mt-1 truncate text-sm ${TONES[tone]}`}>{value}</div>
+      {hint && <div className="mt-0.5 truncate text-[11px] text-slate-500">{hint}</div>}
     </div>
   );
 }

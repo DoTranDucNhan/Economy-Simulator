@@ -1,18 +1,30 @@
-import { Clock, Coins, FileText, MapPin, Users, Wrench, Zap } from 'lucide-react';
+import { Clock, FileText, MapPin, TrendingUp, Users, Wrench, Zap } from 'lucide-react';
 import { useState } from 'react';
-import { CATEGORIES, ECONOMY, TIER_LABELS } from '../../config/balance';
+import { CATEGORIES, ECONOMY, TIER_STYLES } from '../../config/balance';
 import {
   availablePercent,
-  baseRentPerCycle,
-  goldFee,
-  paperworkSeconds,
+  baseRentPerDay,
+  marketValue,
+  paperworkMs,
   projectedCashFlow,
-  roiCycles,
+  realSecondsFor,
+  roiDays,
   sharePrice,
-  speedupGoldCost,
+  speedupUsdCost,
+  usdFee,
 } from '../../engine/economy';
 import type { OwnedProperty, PlayerState, PropertyPOI } from '../../types/game';
-import { clamp, formatDistance, formatDuration, formatMoney, formatNumber, formatPercent } from '../../utils/format';
+import {
+  clamp,
+  formatDistance,
+  formatDuration,
+  formatGameDuration,
+  formatNumber,
+  formatPercent,
+  formatUsd,
+  formatVnd,
+} from '../../utils/format';
+import { UsdBillSvg, VndBillSvg } from '../icons/GameSvgs';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { Sheet } from '../ui/Sheet';
 import { Stat } from '../ui/Stat';
@@ -24,36 +36,40 @@ interface BuyPropertyDrawerProps {
   distance: number | null;
   slotsFull: boolean;
   now: number;
+  speed: number;
+  cpi: number;
   onBuy: (percent: number) => void;
   onSpeedUp: (propertyId: string) => void;
   onClose: () => void;
 }
 
-const SOURCE_LABELS = { google: 'Google Maps', osm: 'OpenStreetMap', sample: 'Địa điểm mẫu' };
+const SOURCE_LABELS = { google: 'Google Places', osm: 'OpenStreetMap', sample: 'Địa điểm mẫu' };
 const QUICK_PERCENTS = [1, 10, 25, 50];
 
 const floorTenth = (value: number) => Math.floor(value * 10 + 1e-6) / 10;
 
-export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now, onBuy, onSpeedUp, onClose }: BuyPropertyDrawerProps) {
+export function BuyPropertyDrawer(props: BuyPropertyDrawerProps) {
+  const { poi, owned, player, distance, slotsFull, now, speed, cpi, onBuy, onSpeedUp, onClose } = props;
   const config = CATEGORIES[poi.category];
+  const tierStyle = TIER_STYLES[config.tier];
   const ownership = owned?.ownership ?? 0;
   const available = availablePercent(poi, ownership);
-  const pricePerPercent = sharePrice(poi, 1);
-  const goldPerPercent = config.goldPerPercent;
+  const pricePerPercent = sharePrice(poi, 1, cpi);
   const cashLimit = floorTenth(player.cash / pricePerPercent);
-  const goldLimit = goldPerPercent > 0 ? floorTenth(player.gold / goldPerPercent) : Number.POSITIVE_INFINITY;
-  const maxBuy = Math.min(available, cashLimit, goldLimit);
+  const usdLimit = config.usdPerPercent > 0 ? floorTenth(player.usd / config.usdPerPercent) : Number.POSITIVE_INFINITY;
+  const maxBuy = Math.min(available, cashLimit, usdLimit);
 
   const [percent, setPercent] = useState(() => clamp(Math.min(10, maxBuy), ECONOMY.minPurchasePercent, Math.max(maxBuy, 0.1)));
   const safePercent = clamp(percent, ECONOMY.minPurchasePercent, Math.max(maxBuy, ECONOMY.minPurchasePercent));
 
-  const cost = Math.round(sharePrice(poi, safePercent));
-  const gold = goldFee(poi, safePercent);
-  const flow = projectedCashFlow(poi, safePercent, owned?.upgrades ?? [], player.skills);
-  const fullRent = baseRentPerCycle(poi);
-  const roi = roiCycles(cost, flow.net);
+  const cost = Math.round(sharePrice(poi, safePercent, cpi));
+  const usd = usdFee(poi, safePercent);
+  const flow = projectedCashFlow(poi, safePercent, owned?.upgrades ?? [], player.skills, cpi);
+  const fullRent = baseRentPerDay(poi, cpi);
+  const roi = roiDays(cost, flow.net);
+  const paperwork = paperworkMs(cost, cpi);
   const pending = owned && now < owned.paperworkEndsAt;
-  const remainingSec = owned ? (owned.paperworkEndsAt - now) / 1000 : 0;
+  const remainingMs = owned ? owned.paperworkEndsAt - now : 0;
 
   const blockReason =
     available <= 0
@@ -61,9 +77,9 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
       : !owned && slotsFull
         ? 'Danh mục đã đầy – nâng kỹ năng Chủ đất.'
         : maxBuy < ECONOMY.minPurchasePercent
-          ? goldLimit < cashLimit
-            ? 'Không đủ Xu vàng.'
-            : 'Không đủ tiền mặt.'
+          ? usdLimit < cashLimit
+            ? 'Không đủ USD.'
+            : 'Không đủ tiền mặt VNĐ.'
           : null;
 
   return (
@@ -74,8 +90,10 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
       title={poi.name}
       subtitle={
         <div className="flex flex-wrap items-center gap-1.5">
+          <span className={`chip ${tierStyle.bg} ${tierStyle.text}`}>
+            Hạng {config.tier} · {tierStyle.label}
+          </span>
           <span className="chip bg-white/10 text-slate-200">{config.label}</span>
-          <span className="chip bg-white/5 text-slate-400">Hạng {config.tier} · {TIER_LABELS[config.tier]}</span>
           {distance !== null && (
             <span className="chip bg-white/5 text-slate-400">
               <MapPin size={10} /> {formatDistance(distance)}
@@ -87,23 +105,25 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
       }
       footer={
         <button className="btn-primary w-full py-3 text-base" disabled={Boolean(blockReason)} onClick={() => onBuy(safePercent)}>
-          {blockReason ?? `Mua ${formatPercent(safePercent)} cổ phần · ${formatMoney(cost)}${gold ? ` + ${gold} 🪙` : ''}`}
+          {blockReason ?? `Mua ${formatPercent(safePercent)} cổ phần • ${formatVnd(cost, true)}${usd ? ` + ${formatUsd(usd, true)}` : ''}`}
         </button>
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Giá trị 100%" value={formatMoney(poi.baseValue)} hint={`${formatMoney(pricePerPercent)} / 1%`} />
+        <Stat label="Giá trị 100%" icon={<VndBillSvg size={14} />} value={formatVnd(marketValue(poi, cpi), true)} hint={`${formatVnd(pricePerPercent, true)} / 1%`} />
         <Stat label="Khách / ngày" icon={<Users size={11} />} value={formatNumber(poi.footTraffic)} hint="Lượt khách dự kiến" />
-        <Stat label="Tiền thuê / ngày" value={formatMoney(fullRent)} tone="profit" hint="Với 100% cổ phần" />
+        <Stat label="Tiền thuê / ngày" icon={<TrendingUp size={11} />} value={formatVnd(fullRent, true)} tone="profit" hint="Với 100% cổ phần" />
         <Stat
           label="Bảo trì / ngày"
           icon={<Wrench size={11} />}
-          value={formatMoney(fullRent * ECONOMY.maintenanceRate)}
+          value={formatVnd(fullRent * ECONOMY.maintenanceRate, true)}
           tone="loss"
           hint="Trước giảm trừ Kế toán"
         />
       </div>
-      <p className="text-center text-[11px] text-slate-500">⏱ 1 ngày kinh doanh = 1 giờ thực tế</p>
+      <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+        <Clock size={11} /> Giá đã gồm lạm phát (CPI {cpi.toFixed(3)}) · 1 ngày game = 6 phút thực ở 1x
+      </p>
 
       <OwnershipBar player={ownership} ai={poi.aiOwnedPercent} />
 
@@ -112,10 +132,12 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
           <FileText className="text-amber-300" size={22} />
           <div className="flex-1 text-sm">
             <div className="font-semibold text-amber-200">Đang làm giấy tờ</div>
-            <div className="num text-xs text-amber-200/70">Còn {formatDuration(remainingSec)}</div>
+            <div className="num text-xs text-amber-200/70">
+              Còn {formatGameDuration(remainingMs)} (~{formatDuration(realSecondsFor(remainingMs, speed))})
+            </div>
           </div>
           <button className="btn-gold py-1.5 text-xs" onClick={() => onSpeedUp(owned.poi.id)}>
-            <Zap size={14} /> Hoàn tất · {speedupGoldCost(remainingSec)} 🪙
+            <Zap size={14} /> Hoàn tất • {formatUsd(speedupUsdCost(remainingMs), true)}
           </button>
         </div>
       )}
@@ -124,7 +146,7 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
         <div className="card space-y-3 p-4">
           <div className="flex items-end justify-between">
             <span className="label">Cổ phần muốn mua</span>
-            <span className="num text-2xl font-extrabold text-emerald-400">{formatPercent(safePercent)}</span>
+            <span className="num text-2xl text-emerald-400">{formatPercent(safePercent)}</span>
           </div>
           <input
             type="range"
@@ -152,15 +174,31 @@ export function BuyPropertyDrawer({ poi, owned, player, distance, slotsFull, now
       )}
 
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Tổng tiền" value={formatMoney(cost)} hint={gold ? `+ ${gold} 🪙 phí địa danh` : 'Thanh toán tiền mặt'} icon={<Coins size={11} />} />
-        <Stat label="Lãi ròng / ngày" value={formatMoney(flow.net)} tone="profit" hint={`Thuê ${formatMoney(flow.rent)} − phí ${formatMoney(flow.maintenance)}`} />
+        <Stat
+          label="Tổng tiền"
+          icon={<VndBillSvg size={14} />}
+          value={formatVnd(cost, true)}
+          hint={usd ? `+ ${formatUsd(usd, true)} phí địa danh` : 'Thanh toán VNĐ'}
+        />
+        <Stat
+          label="Lãi ròng / ngày"
+          icon={<TrendingUp size={11} />}
+          value={formatVnd(flow.net, true)}
+          tone="profit"
+          hint={`Thuê ${formatVnd(flow.rent, true)} − phí ${formatVnd(flow.maintenance, true)}`}
+        />
         <Stat
           label="Hoàn vốn (ROI)"
           icon={<Clock size={11} />}
-          value={Number.isFinite(roi) ? `~${roi.toFixed(1)} giờ` : '—'}
-          hint={Number.isFinite(roi) ? `≈ ${formatDuration(roi * 3600)} thực tế` : ''}
+          value={Number.isFinite(roi) ? `~${roi.toFixed(1)} ngày` : '—'}
+          hint={Number.isFinite(roi) ? `≈ ${formatDuration(realSecondsFor(roi * 86_400_000, 1))} thực ở 1x` : ''}
         />
-        <Stat label="Thủ tục giấy tờ" icon={<FileText size={11} />} value={`${paperworkSeconds(cost)} giây`} hint="Trước khi sinh tiền thuê" />
+        <Stat
+          label="Thủ tục giấy tờ"
+          icon={usd ? <UsdBillSvg size={14} /> : <FileText size={11} />}
+          value={formatGameDuration(paperwork)}
+          hint={`≈ ${formatDuration(realSecondsFor(paperwork, 1))} thực ở 1x`}
+        />
       </div>
     </Sheet>
   );
@@ -175,9 +213,15 @@ function OwnershipBar({ player, ai }: { player: number; ai: number }) {
         <div className="bg-violet-500/80" style={{ width: `${ai}%` }} />
       </div>
       <div className="mt-1.5 flex justify-between text-[11px]">
-        <span className="text-emerald-300">● Bạn {formatPercent(player)}</span>
-        <span className="text-violet-300">● Nhà đầu tư AI {formatPercent(ai)}</span>
-        <span className="text-slate-400">● Còn lại {formatPercent(free)}</span>
+        <span className="flex items-center gap-1 text-emerald-300">
+          <span className="h-2 w-2 rounded-full bg-emerald-400" /> Bạn {formatPercent(player)}
+        </span>
+        <span className="flex items-center gap-1 text-violet-300">
+          <span className="h-2 w-2 rounded-full bg-violet-500" /> Nhà đầu tư AI {formatPercent(ai)}
+        </span>
+        <span className="flex items-center gap-1 text-slate-400">
+          <span className="h-2 w-2 rounded-full bg-slate-500" /> Còn lại {formatPercent(free)}
+        </span>
       </div>
     </div>
   );

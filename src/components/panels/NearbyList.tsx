@@ -1,102 +1,143 @@
-import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, Loader2, MapPin, Radar } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { CATEGORIES, TIER_LABELS, type CategoryTier } from '../../config/balance';
+import { CATEGORIES, TIER_STYLES, type CategoryTier } from '../../config/balance';
 import { availablePercent, distanceMeters, sharePrice } from '../../engine/economy';
 import type { LatLng, OwnedProperty, PropertyPOI } from '../../types/game';
-import { formatDistance, formatMoney, formatPercent } from '../../utils/format';
+import { formatDistance, formatPercent, formatVnd } from '../../utils/format';
 import { CategoryIcon } from '../ui/CategoryIcon';
-import { PIN_STYLES, getPinStatus } from '../map/pins';
+import { getPinStatus, matchesFilter, type TierFilter } from '../map/pins';
 
 interface NearbyListProps {
   pois: PropertyPOI[];
   center: LatLng;
   properties: Record<string, OwnedProperty>;
   now: number;
+  cpi: number;
   loading: boolean;
   selectedId: string | null;
+  filter: TierFilter;
+  onFilter: (filter: TierFilter) => void;
+  onHover: (id: string | null) => void;
   onSelect: (poi: PropertyPOI) => void;
 }
 
-type TierFilter = 'all' | CategoryTier;
 const FILTERS: TierFilter[] = ['all', 1, 2, 3, 4];
 
-export function NearbyList({ pois, center, properties, now, loading, selectedId, onSelect }: NearbyListProps) {
+const STATUS_BADGES = {
+  owned: 'bg-emerald-500/20 text-emerald-300',
+  pending: 'bg-amber-500/20 text-amber-300',
+};
+
+export function NearbyList(props: NearbyListProps) {
+  const { pois, center, properties, now, cpi, loading, selectedId, filter } = props;
   const [expanded, setExpanded] = useState(false);
-  const [filter, setFilter] = useState<TierFilter>('all');
+
+  const counts = useMemo(() => {
+    const result: Record<string, number> = { all: pois.length };
+    for (const poi of pois) {
+      const tier = CATEGORIES[poi.category].tier;
+      result[tier] = (result[tier] ?? 0) + 1;
+    }
+    return result;
+  }, [pois]);
 
   const items = useMemo(
     () =>
       pois
-        .filter((poi) => filter === 'all' || CATEGORIES[poi.category].tier === filter)
+        .filter((poi) => matchesFilter(poi, filter))
         .map((poi) => ({ poi, distance: distanceMeters(center, poi) }))
         .sort((a, b) => a.distance - b.distance),
     [pois, center, filter],
   );
 
   return (
-    <div
-      className={`absolute inset-x-0 bottom-0 z-[600] flex flex-col rounded-t-3xl border-t border-white/10 bg-ink-900/95 shadow-2xl backdrop-blur transition-[height] duration-300 lg:inset-y-3 lg:left-3 lg:right-auto lg:h-auto lg:w-96 lg:rounded-3xl lg:border ${
-        expanded ? 'h-[70%]' : 'h-[13.5rem]'
+    <aside
+      className={`card absolute inset-x-2 bottom-[5.25rem] z-[600] flex flex-col overflow-hidden transition-[height] duration-300 lg:bottom-24 lg:left-3 lg:right-auto lg:top-3 lg:h-auto lg:w-96 ${
+        expanded ? 'h-[62%]' : 'h-[13.5rem]'
       }`}
     >
       <button className="flex items-center gap-2 px-4 pb-1 pt-3 text-left lg:pointer-events-none" onClick={() => setExpanded((value) => !value)}>
-        <div className="flex-1">
-          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/20 lg:hidden" />
-          <h2 className="flex items-center gap-2 font-bold">
-            Địa điểm trong Radar
-            <span className="chip bg-emerald-500/15 text-emerald-300">{pois.length}</span>
-            {loading && <Loader2 size={14} className="animate-spin text-emerald-400" />}
-          </h2>
-        </div>
+        <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-500/20 text-emerald-300">
+          <Radar size={16} />
+        </span>
+        <h2 className="flex flex-1 items-center gap-2 font-bold">
+          Radar địa điểm
+          <span className="chip num bg-emerald-500/15 text-emerald-300">{pois.length}</span>
+          {loading && <Loader2 size={14} className="animate-spin text-emerald-400" />}
+        </h2>
         <span className="text-slate-400 lg:hidden">{expanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}</span>
       </button>
 
-      <div className="flex gap-1.5 overflow-x-auto px-4 py-2">
-        {FILTERS.map((item) => (
-          <button
-            key={item}
-            onClick={() => setFilter(item)}
-            className={`chip shrink-0 px-3 py-1 ${filter === item ? 'bg-emerald-500 text-ink-950' : 'bg-white/5 text-slate-300'}`}
-          >
-            {item === 'all' ? 'Tất cả' : `${item} · ${TIER_LABELS[item]}`}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-1.5 px-4 py-2">
+        {FILTERS.map((item) => {
+          const active = filter === item;
+          const style = item === 'all' ? null : TIER_STYLES[item];
+          return (
+            <button
+              key={item}
+              onClick={() => props.onFilter(item)}
+              className={`chip shrink-0 gap-1.5 px-3 py-1.5 transition ${
+                active ? 'bg-slate-100 text-slate-950' : 'border border-slate-700/70 bg-slate-800/60 text-slate-300 hover:text-white'
+              }`}
+            >
+              {style && <span className="h-2 w-2 rounded-full" style={{ background: style.color }} />}
+              {item === 'all' ? 'Tất cả' : style?.label}
+              <span className="num opacity-60">{counts[item] ?? 0}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3">
+      <ul className="flex-1 space-y-1.5 overflow-y-auto px-3 pb-3" onMouseLeave={() => props.onHover(null)}>
         {items.length === 0 && !loading && <li className="py-6 text-center text-sm text-slate-500">Không có địa điểm phù hợp.</li>}
         {items.map(({ poi, distance }) => {
           const owned = properties[poi.id];
           const status = getPinStatus(poi, owned, now);
+          const tier = CATEGORIES[poi.category].tier as CategoryTier;
+          const tierStyle = TIER_STYLES[tier];
           const available = availablePercent(poi, owned?.ownership ?? 0);
           return (
             <li key={poi.id}>
               <button
-                onClick={() => onSelect(poi)}
-                className={`flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition hover:bg-white/5 ${
-                  selectedId === poi.id ? 'bg-white/10' : 'bg-white/[0.02]'
-                }`}
+                onClick={() => props.onSelect(poi)}
+                onMouseEnter={() => props.onHover(poi.id)}
+                className={`flex w-full items-center gap-3 rounded-xl border-l-4 p-2.5 text-left transition hover:bg-slate-800/80 ${tierStyle.border} ${
+                  selectedId === poi.id ? 'bg-slate-800/90' : 'bg-slate-950/40'
+                } ${status === 'soldout' ? 'opacity-60' : ''}`}
               >
                 <CategoryIcon category={poi.category} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: PIN_STYLES[status].color }} />
                     <span className="truncate text-sm font-semibold">{poi.name}</span>
+                    {(status === 'owned' || status === 'pending') && (
+                      <span className={`chip px-1.5 py-0 text-[9px] ${STATUS_BADGES[status]}`}>
+                        {status === 'owned' ? `${formatPercent(owned?.ownership ?? 0)}` : 'Giấy tờ'}
+                      </span>
+                    )}
                   </div>
-                  <div className="truncate text-[11px] text-slate-400">
-                    {CATEGORIES[poi.category].label} · {formatDistance(distance)} · còn {formatPercent(available)}
-                    {owned && <span className="text-emerald-300"> · bạn {formatPercent(owned.ownership)}</span>}
+                  <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
+                    <span className={tierStyle.text}>{CATEGORIES[poi.category].label}</span>
+                    <span className="flex items-center gap-0.5">
+                      <MapPin size={10} />
+                      {formatDistance(distance)}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-2">
+                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-slate-700/70">
+                      <div className="h-full rounded-full" style={{ width: `${available}%`, background: tierStyle.color }} />
+                    </div>
+                    <span className="num text-[10px] text-slate-400">còn {formatPercent(available, 0)}</span>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="num text-sm font-bold text-emerald-300">{formatMoney(sharePrice(poi, 1), true)}</div>
-                  <div className="text-[10px] text-slate-500">/ 1%</div>
+                <div className={`shrink-0 rounded-lg px-2 py-1 text-right ${tierStyle.bg}`}>
+                  <div className={`num text-xs ${tierStyle.text}`}>{formatVnd(sharePrice(poi, 1, cpi), true)}</div>
+                  <div className="text-[9px] text-slate-400">/ 1%</div>
                 </div>
               </button>
             </li>
           );
         })}
       </ul>
-    </div>
+    </aside>
   );
 }

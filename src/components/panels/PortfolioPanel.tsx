@@ -1,6 +1,23 @@
-import { Briefcase, Building, Check, FileText, Gavel, Landmark, Megaphone, PlusCircle, Shield, Sofa, Wifi, Zap, type LucideIcon } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { CATEGORIES, ECONOMY, SKILL_EFFECTS, UPGRADES } from '../../config/balance';
+import {
+  Briefcase,
+  Building,
+  Check,
+  FileText,
+  Gavel,
+  Landmark,
+  Megaphone,
+  PlusCircle,
+  Shield,
+  Sofa,
+  TrendingUp,
+  Wallet,
+  Wifi,
+  Wrench,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CATEGORIES, ECONOMY, SKILL_EFFECTS, TIER_STYLES, UPGRADES } from '../../config/balance';
 import {
   bankBuybackPrice,
   holdingValue,
@@ -8,16 +25,21 @@ import {
   portfolioValue,
   propertyCashFlow,
   propertyValue,
-  speedupGoldCost,
+  realSecondsFor,
+  speedupUsdCost,
   upgradeCost,
 } from '../../engine/economy';
 import type { CashFlow, OwnedProperty, PlayerState, UpgradeId } from '../../types/game';
-import { formatDuration, formatMoney, formatPercent, formatSigned } from '../../utils/format';
+import { formatDuration, formatGameDate, formatGameDuration, formatPercent, formatUsd, formatVnd, formatVndSigned } from '../../utils/format';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { RentVaultSvg } from '../icons/GameSvgs';
+import { KpiCard, SegmentBar } from '../ui/KpiCard';
 import { Sheet } from '../ui/Sheet';
-import { EmptyState, ProgressBar, Stat } from '../ui/Stat';
+import { EmptyState, Stat } from '../ui/Stat';
 
 const UPGRADE_ICONS: Record<UpgradeId, LucideIcon> = { wifi: Wifi, security: Shield, furniture: Sofa, ads: Megaphone };
+
+type DetailSection = 'overview' | 'upgrades';
 
 interface PortfolioPanelProps {
   properties: Record<string, OwnedProperty>;
@@ -25,6 +47,8 @@ interface PortfolioPanelProps {
   cashFlow: CashFlow;
   maxProperties: number;
   now: number;
+  speed: number;
+  cpi: number;
   onBuyMore: (owned: OwnedProperty) => void;
   onSpeedUp: (id: string) => void;
   onUpgrade: (id: string, upgradeId: UpgradeId) => void;
@@ -34,25 +58,25 @@ interface PortfolioPanelProps {
 }
 
 export function PortfolioPanel(props: PortfolioPanelProps) {
-  const { properties, player, cashFlow, maxProperties, now } = props;
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { properties, player, cashFlow, maxProperties, now, speed, cpi } = props;
+  const [selected, setSelected] = useState<{ id: string; section: DetailSection } | null>(null);
   const list = useMemo(
-    () => Object.values(properties).sort((a, b) => holdingValue(b) - holdingValue(a)),
-    [properties],
+    () => Object.values(properties).sort((a, b) => holdingValue(b, cpi) - holdingValue(a, cpi)),
+    [properties, cpi],
   );
-  const selected = selectedId ? properties[selectedId] : undefined;
+  const selectedOwned = selected ? properties[selected.id] : undefined;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 p-4">
-      <div className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-4">
-        <Stat label="Giá trị danh mục" value={formatMoney(portfolioValue(properties), true)} />
-        <Stat label="Lợi nhuận ròng" value={`${formatSigned(cashFlow.net)}/giờ`} tone={cashFlow.net >= 0 ? 'profit' : 'loss'} />
-        <Stat label="Tiền thuê" value={`${formatMoney(cashFlow.rent, true)}/giờ`} tone="profit" />
-        <Stat
-          label="Số BĐS"
-          value={`${list.length} / ${maxProperties}`}
-          hint={<ProgressBar value={list.length} max={maxProperties} className="mt-1 h-1" />}
-        />
+    <div className="mx-auto max-w-5xl space-y-4 p-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard tone="sky" icon={Briefcase} label="Giá trị danh mục" value={formatVnd(portfolioValue(properties, cpi), true)} hint="Theo giá thị trường (CPI)" />
+        <KpiCard tone="emerald" icon={TrendingUp} label="Lợi nhuận ròng" value={`${formatVndSigned(cashFlow.net)}`} hint="mỗi ngày game" />
+        <KpiCard tone="cyan" icon={Wallet} iconNode={<RentVaultSvg size={22} />} label="Tổng tiền thuê" value={formatVnd(cashFlow.rent, true)} hint={`Bảo trì ${formatVnd(cashFlow.maintenance, true)}/ngày`} />
+        <KpiCard tone="violet" icon={Building} label="Sức chứa BĐS" value={`${list.length} / ${maxProperties}`}>
+          <div className="mt-2">
+            <SegmentBar value={list.length} max={maxProperties} tone="violet" segments={Math.min(maxProperties, 20)} />
+          </div>
+        </KpiCard>
       </div>
 
       {list.length === 0 ? (
@@ -67,26 +91,39 @@ export function PortfolioPanel(props: PortfolioPanelProps) {
           }
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {list.map((owned) => (
-            <PropertyRow key={owned.poi.id} owned={owned} player={player} now={now} onOpen={() => setSelectedId(owned.poi.id)} />
+            <PropertyCard
+              key={owned.poi.id}
+              owned={owned}
+              player={player}
+              now={now}
+              speed={speed}
+              cpi={cpi}
+              onUpgrade={() => setSelected({ id: owned.poi.id, section: 'upgrades' })}
+              onDetail={() => setSelected({ id: owned.poi.id, section: 'overview' })}
+            />
           ))}
         </ul>
       )}
 
-      {selected && (
+      {selected && selectedOwned && (
         <PropertyDetail
-          owned={selected}
+          key={selected.id + selected.section}
+          owned={selectedOwned}
           player={player}
           now={now}
-          onClose={() => setSelectedId(null)}
-          onBuyMore={() => props.onBuyMore(selected)}
-          onSpeedUp={() => props.onSpeedUp(selected.poi.id)}
-          onUpgrade={(upgradeId) => props.onUpgrade(selected.poi.id, upgradeId)}
-          onSellToBank={(percent) => props.onSellToBank(selected.poi.id, percent)}
+          speed={speed}
+          cpi={cpi}
+          focus={selected.section}
+          onClose={() => setSelected(null)}
+          onBuyMore={() => props.onBuyMore(selectedOwned)}
+          onSpeedUp={() => props.onSpeedUp(selected.id)}
+          onUpgrade={(upgradeId) => props.onUpgrade(selected.id, upgradeId)}
+          onSellToBank={(percent) => props.onSellToBank(selected.id, percent)}
           onListAuction={(percent, reserve) => {
-            props.onListAuction(selected.poi.id, percent, reserve);
-            setSelectedId(null);
+            props.onListAuction(selected.id, percent, reserve);
+            setSelected(null);
           }}
         />
       )}
@@ -94,36 +131,69 @@ export function PortfolioPanel(props: PortfolioPanelProps) {
   );
 }
 
-function PropertyRow({ owned, player, now, onOpen }: { owned: OwnedProperty; player: PlayerState; now: number; onOpen: () => void }) {
+interface PropertyCardProps {
+  owned: OwnedProperty;
+  player: PlayerState;
+  now: number;
+  speed: number;
+  cpi: number;
+  onUpgrade: () => void;
+  onDetail: () => void;
+}
+
+function PropertyCard({ owned, player, now, speed, cpi, onUpgrade, onDetail }: PropertyCardProps) {
   const pending = isPaperworkPending(owned, now);
-  const flow = propertyCashFlow(owned, player.skills, now);
+  const flow = propertyCashFlow(owned, player.skills, now, cpi);
+  const category = CATEGORIES[owned.poi.category];
+  const tierStyle = TIER_STYLES[category.tier];
+  const remaining = owned.paperworkEndsAt - now;
+
   return (
-    <li>
-      <button onClick={onOpen} className="card flex w-full items-center gap-3 p-3 text-left transition hover:border-emerald-500/30">
+    <li className={`card overflow-hidden border-l-4 ${tierStyle.border}`}>
+      <div className="flex items-start gap-3 p-3">
         <CategoryIcon category={owned.poi.category} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{owned.poi.name}</div>
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-            <span>{CATEGORIES[owned.poi.category].label}</span>
-            <span className="chip bg-emerald-500/15 text-emerald-300">{formatPercent(owned.ownership)}</span>
-            {owned.upgrades.map((id) => {
-              const Icon = UPGRADE_ICONS[id];
-              return <Icon key={id} size={12} className="text-sky-300" />;
-            })}
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <span className={tierStyle.text}>{category.label}</span>
+            <span className="chip num bg-emerald-500/15 text-emerald-300">{formatPercent(owned.ownership)}</span>
             {pending && (
               <span className="chip bg-amber-400/15 text-amber-300">
-                <FileText size={10} /> {formatDuration((owned.paperworkEndsAt - now) / 1000)}
+                <FileText size={10} /> {formatDuration(realSecondsFor(remaining, speed))}
               </span>
             )}
           </div>
         </div>
         <div className="text-right">
-          <div className={`num text-sm font-bold ${pending ? 'text-slate-500' : 'text-emerald-400'}`}>
-            {pending ? 'Chờ giấy tờ' : `${formatSigned(flow.net)}/giờ`}
+          <div className={`num text-sm ${pending ? 'text-slate-500' : 'text-emerald-400'}`}>
+            {pending ? 'Chờ giấy tờ' : `${formatVndSigned(flow.net)}/ngày`}
           </div>
-          <div className="num text-[11px] text-slate-400">{formatMoney(holdingValue(owned), true)}</div>
+          <div className="num text-[11px] text-slate-400">{formatVnd(holdingValue(owned, cpi), true)}</div>
         </div>
-      </button>
+      </div>
+      <div className="flex items-center gap-2 border-t border-slate-800/80 bg-slate-950/30 px-3 py-2">
+        <div className="flex flex-1 gap-1.5">
+          {UPGRADES.map((upgrade) => {
+            const Icon = UPGRADE_ICONS[upgrade.id];
+            const installed = owned.upgrades.includes(upgrade.id);
+            return (
+              <span
+                key={upgrade.id}
+                title={`${upgrade.name}${installed ? ' (đã lắp)' : ''}`}
+                className={`grid h-7 w-7 place-items-center rounded-lg ${installed ? 'bg-sky-500/20 text-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.35)]' : 'bg-slate-800/60 text-slate-600'}`}
+              >
+                <Icon size={14} />
+              </span>
+            );
+          })}
+        </div>
+        <button className="btn-ghost px-2.5 py-1 text-xs" onClick={onUpgrade}>
+          <Wrench size={13} /> Nâng cấp
+        </button>
+        <button className="btn-ghost px-2.5 py-1 text-xs" onClick={onDetail}>
+          Chi tiết / Bán
+        </button>
+      </div>
     </li>
   );
 }
@@ -132,6 +202,9 @@ interface PropertyDetailProps {
   owned: OwnedProperty;
   player: PlayerState;
   now: number;
+  speed: number;
+  cpi: number;
+  focus: DetailSection;
   onClose: () => void;
   onBuyMore: () => void;
   onSpeedUp: () => void;
@@ -140,30 +213,36 @@ interface PropertyDetailProps {
   onListAuction: (percent: number, reserve: number) => void;
 }
 
-function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onUpgrade, onSellToBank, onListAuction }: PropertyDetailProps) {
+function PropertyDetail(props: PropertyDetailProps) {
+  const { owned, player, now, speed, cpi, focus } = props;
   const [sellPercent, setSellPercent] = useState(owned.ownership);
+  const [reserveRatio, setReserveRatio] = useState(1.1);
+  const upgradesRef = useRef<HTMLElement>(null);
   const percent = Math.min(sellPercent, owned.ownership);
   const pending = isPaperworkPending(owned, now);
-  const remaining = (owned.paperworkEndsAt - now) / 1000;
-  const flow = propertyCashFlow(owned, player.skills, now);
-  const shareValue = (propertyValue(owned.poi, owned.upgrades) * percent) / 100;
-  const [reserveRatio, setReserveRatio] = useState(1.1);
-  const profit = holdingValue(owned) - owned.invested;
+  const remaining = owned.paperworkEndsAt - now;
+  const flow = propertyCashFlow(owned, player.skills, now, cpi);
+  const shareValue = (propertyValue(owned.poi, owned.upgrades, cpi) * percent) / 100;
+  const profit = holdingValue(owned, cpi) - owned.invested;
   const innovator = SKILL_EFFECTS.rentBonus(player.skills.innovator);
+
+  useEffect(() => {
+    if (focus === 'upgrades') upgradesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [focus]);
 
   return (
     <Sheet
       open
-      onClose={onClose}
+      onClose={props.onClose}
       icon={<CategoryIcon category={owned.poi.category} size="lg" />}
       title={owned.poi.name}
       subtitle={`${CATEGORIES[owned.poi.category].label} · Sở hữu ${formatPercent(owned.ownership)}`}
     >
       <div className="grid grid-cols-2 gap-2">
-        <Stat label="Giá trị phần sở hữu" value={formatMoney(holdingValue(owned))} />
-        <Stat label="Lãi/Lỗ vốn" value={formatSigned(profit, false)} tone={profit >= 0 ? 'profit' : 'loss'} hint={`Đã đầu tư ${formatMoney(owned.invested, true)}`} />
-        <Stat label="Tiền thuê / ngày" value={formatMoney(pending ? 0 : flow.rent)} tone="profit" hint={innovator > 0 ? `Gồm +${Math.round(innovator * 100)}% Nhà cải tiến` : undefined} />
-        <Stat label="Bảo trì & thuế / ngày" value={formatMoney(pending ? 0 : flow.maintenance)} tone="loss" />
+        <Stat label="Giá trị phần sở hữu" value={formatVnd(holdingValue(owned, cpi), true)} />
+        <Stat label="Lãi/Lỗ vốn" value={formatVndSigned(profit)} tone={profit >= 0 ? 'profit' : 'loss'} hint={`Đã đầu tư ${formatVnd(owned.invested, true)}`} />
+        <Stat label="Tiền thuê / ngày" value={formatVnd(flow.rent, true)} tone="profit" hint={innovator > 0 ? `Gồm +${Math.round(innovator * 100)}% Nhà cải tiến` : undefined} />
+        <Stat label="Bảo trì & thuế / ngày" value={formatVnd(flow.maintenance, true)} tone="loss" />
       </div>
 
       {pending && (
@@ -171,35 +250,37 @@ function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onU
           <FileText className="text-amber-300" size={22} />
           <div className="flex-1 text-sm">
             <div className="font-semibold text-amber-200">Đang làm giấy tờ</div>
-            <div className="num text-xs text-amber-200/70">Còn {formatDuration(remaining)}</div>
+            <div className="num text-xs text-amber-200/70">
+              Còn {formatGameDuration(remaining)} (~{formatDuration(realSecondsFor(remaining, speed))})
+            </div>
           </div>
-          <button className="btn-gold py-1.5 text-xs" onClick={onSpeedUp}>
-            <Zap size={14} /> {speedupGoldCost(remaining)} 🪙
+          <button className="btn-gold py-1.5 text-xs" onClick={props.onSpeedUp}>
+            <Zap size={14} /> {formatUsd(speedupUsdCost(remaining), true)}
           </button>
         </div>
       )}
 
       <section className="space-y-2">
         <h3 className="label">1 · Mua thêm cổ phần</h3>
-        <button className="btn-ghost w-full" onClick={onBuyMore} disabled={owned.ownership >= 100}>
+        <button className="btn-ghost w-full" onClick={props.onBuyMore} disabled={owned.ownership >= 100}>
           <PlusCircle size={16} /> {owned.ownership >= 100 ? 'Đã sở hữu 100%' : 'Tăng % sở hữu'}
         </button>
       </section>
 
-      <section className="space-y-2">
+      <section ref={upgradesRef} className="scroll-mt-4 space-y-2">
         <h3 className="label">2 · Nâng cấp bất động sản</h3>
         {UPGRADES.map((upgrade) => {
           const Icon = UPGRADE_ICONS[upgrade.id];
           const installed = owned.upgrades.includes(upgrade.id);
-          const cost = upgradeCost(owned, upgrade.id);
+          const cost = upgradeCost(owned, upgrade.id, cpi);
           return (
-            <div key={upgrade.id} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-3">
-              <div className="grid h-9 w-9 place-items-center rounded-lg bg-sky-500/15 text-sky-300">
+            <div key={upgrade.id} className={`flex items-center gap-3 rounded-xl border p-3 ${installed ? 'border-sky-500/30 bg-sky-500/10' : 'border-slate-800/80 bg-slate-950/40'}`}>
+              <div className={`grid h-9 w-9 place-items-center rounded-lg ${installed ? 'bg-sky-500/25 text-sky-200' : 'bg-slate-800 text-slate-400'}`}>
                 <Icon size={18} />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-semibold">
-                  {upgrade.name} <span className="text-emerald-400">+{Math.round(upgrade.rentBonus * 100)}%</span>
+                  {upgrade.name} <span className="num text-emerald-400">+{Math.round(upgrade.rentBonus * 100)}%</span>
                 </div>
                 <div className="truncate text-[11px] text-slate-400">{upgrade.description}</div>
               </div>
@@ -208,8 +289,8 @@ function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onU
                   <Check size={12} /> Đã lắp
                 </span>
               ) : (
-                <button className="btn-primary px-3 py-1.5 text-xs" disabled={cost > player.cash} onClick={() => onUpgrade(upgrade.id)}>
-                  {formatMoney(cost, true)}
+                <button className="btn-primary px-3 py-1.5 text-xs" disabled={cost > player.cash} onClick={() => props.onUpgrade(upgrade.id)}>
+                  {formatVnd(cost, true)}
                 </button>
               )}
             </div>
@@ -222,7 +303,7 @@ function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onU
         <div className="card space-y-3 p-4">
           <div className="flex items-end justify-between">
             <span className="text-sm text-slate-300">Số % muốn bán</span>
-            <span className="num text-xl font-extrabold">{formatPercent(percent)}</span>
+            <span className="num text-xl">{formatPercent(percent)}</span>
           </div>
           <input
             type="range"
@@ -233,15 +314,15 @@ function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onU
             value={percent}
             onChange={(event) => setSellPercent(Number(event.target.value))}
           />
-          <div className="text-[11px] text-slate-400">Giá trị thị trường phần này: {formatMoney(shareValue)}</div>
-          <button className="btn-ghost w-full" disabled={pending} onClick={() => onSellToBank(percent)}>
-            <Landmark size={16} /> Bán cho Ngân hàng ({Math.round(ECONOMY.bankBuybackRate * 100)}%) · {formatMoney(bankBuybackPrice(owned, percent))}
+          <div className="text-[11px] text-slate-400">Giá trị thị trường phần này: {formatVnd(shareValue, true)}</div>
+          <button className="btn-ghost w-full" disabled={pending} onClick={() => props.onSellToBank(percent)}>
+            <Landmark size={16} /> Bán cho Ngân hàng ({Math.round(ECONOMY.bankBuybackRate * 100)}%) • {formatVnd(bankBuybackPrice(owned, percent, cpi), true)}
           </button>
-          <div className="space-y-2 rounded-xl bg-violet-500/10 p-3">
+          <div className="space-y-2 rounded-xl border border-violet-500/30 bg-violet-500/10 p-3">
             <div className="flex items-center justify-between text-sm">
               <span className="text-violet-200">Giá sàn đấu giá</span>
-              <span className="num font-bold text-violet-200">
-                {formatMoney(shareValue * reserveRatio)} ({Math.round(reserveRatio * 100)}%)
+              <span className="num text-violet-200">
+                {formatVnd(shareValue * reserveRatio, true)} ({Math.round(reserveRatio * 100)}%)
               </span>
             </div>
             <input
@@ -253,15 +334,19 @@ function PropertyDetail({ owned, player, now, onClose, onBuyMore, onSpeedUp, onU
               value={reserveRatio}
               onChange={(event) => setReserveRatio(Number(event.target.value))}
             />
-            <p className="text-[11px] text-violet-200/60">Giá sàn càng cao, càng khó tìm người mua AI. Phiên kéo dài 2 phút.</p>
-            <button className="btn w-full bg-violet-500 text-white hover:bg-violet-400" disabled={pending} onClick={() => onListAuction(percent, shareValue * reserveRatio)}>
+            <p className="text-[11px] text-violet-200/60">Giá sàn càng cao, càng khó tìm người mua AI. Phiên kéo dài 8 giờ game (2 phút thực ở 1x).</p>
+            <button
+              className="btn w-full bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white"
+              disabled={pending}
+              onClick={() => props.onListAuction(percent, shareValue * reserveRatio)}
+            >
               <Gavel size={16} /> Đưa lên Sàn đấu giá
             </button>
           </div>
         </div>
       </section>
       <p className="flex items-center gap-1 text-[11px] text-slate-500">
-        <Building size={12} /> Mua ngày {new Date(owned.acquiredAt).toLocaleDateString('vi-VN')}
+        <Building size={12} /> Mua ngày {formatGameDate(owned.acquiredAt)}
       </p>
     </Sheet>
   );

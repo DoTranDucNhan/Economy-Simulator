@@ -14,7 +14,7 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react';
-import { CATEGORIES } from '../../config/balance';
+import { CATEGORIES, TIER_STYLES } from '../../config/balance';
 import type { PoiCategory } from '../../types/game';
 
 export const CATEGORY_ICONS: Record<PoiCategory, LucideIcon> = {
@@ -46,7 +46,7 @@ const SIZES = {
 
 export function CategoryIcon({ category, size = 'md' }: CategoryIconProps) {
   const Icon = CATEGORY_ICONS[category];
-  const { color } = CATEGORIES[category];
+  const { color } = TIER_STYLES[CATEGORIES[category].tier];
   const { box, icon } = SIZES[size];
   return (
     <div className={`grid shrink-0 place-items-center ${box}`} style={{ backgroundColor: `${color}26`, color }}>

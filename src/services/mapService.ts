@@ -392,5 +392,5 @@ export function metersToPixels(meters: number, lat: number, zoom: number): numbe
 /** Khoảng đệm khi căn khung Radar, tránh bị danh sách địa điểm che (dưới trên mobile, trái trên desktop). */
 export function radarViewPadding(): { top: number; right: number; bottom: number; left: number } {
   const desktop = window.innerWidth >= 1024;
-  return desktop ? { top: 70, right: 70, bottom: 40, left: 420 } : { top: 70, right: 60, bottom: 230, left: 16 };
+  return desktop ? { top: 70, right: 70, bottom: 110, left: 420 } : { top: 70, right: 60, bottom: 330, left: 16 };
 }

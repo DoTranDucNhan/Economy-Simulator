@@ -1,21 +1,25 @@
 import { MapPinned, Moon } from 'lucide-react';
 import { useState } from 'react';
+import { SplashScreen } from './components/SplashScreen';
 import { BottomNav } from './components/hud/BottomNav';
 import { TopHud } from './components/hud/TopHud';
 import { WorldMap } from './components/map/WorldMap';
+import type { TierFilter } from './components/map/pins';
 import { BuyPropertyDrawer } from './components/panels/BuyPropertyDrawer';
+import { ExchangeModal } from './components/panels/ExchangeModal';
 import { FinancePanel } from './components/panels/FinancePanel';
 import { MarketplacePanel } from './components/panels/MarketplacePanel';
 import { NearbyList } from './components/panels/NearbyList';
 import { PortfolioPanel } from './components/panels/PortfolioPanel';
+import { ProfileModal } from './components/panels/ProfileModal';
 import { SkillsPanel } from './components/panels/SkillsPanel';
 import { Dialog } from './components/ui/Dialog';
 import { Toasts } from './components/ui/Toasts';
-import { distanceMeters, moveCost } from './engine/economy';
 import { REGION_NAME } from './config/region';
+import { distanceMeters, moveCost } from './engine/economy';
 import { useGameEngine } from './hooks/useGameEngine';
 import type { LatLng, PropertyPOI, TabId } from './types/game';
-import { formatDistance, formatDuration, formatMoney } from './utils/format';
+import { formatDistance, formatDuration, formatGameDuration, formatVnd } from './utils/format';
 import { isInServiceArea } from './utils/geo';
 
 interface MoveRequest {
@@ -23,32 +27,59 @@ interface MoveRequest {
   label?: string;
 }
 
+type ModalId = 'profile' | 'exchange' | null;
+
 export default function App() {
   const game = useGameEngine();
   const { state, derived, now, actions } = game;
   const [tab, setTab] = useState<TabId>('buy');
   const [drawerPoi, setDrawerPoi] = useState<PropertyPOI | null>(null);
   const [moveRequest, setMoveRequest] = useState<MoveRequest | null>(null);
+  const [modal, setModal] = useState<ModalId>(null);
+  const [tierFilter, setTierFilter] = useState<TierFilter>('all');
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
 
+  if (!game.started) {
+    return (
+      <>
+        <SplashScreen savedGame={game.savedGame} onContinue={actions.continueGame} onCreate={actions.startNewGame} />
+        <Toasts toasts={game.toasts} onDismiss={game.dismissToast} />
+      </>
+    );
+  }
+
+  const { cpi } = state.macro;
+  const speed = state.clock.speed;
   const position = state.player.position;
   const drawerOwned = drawerPoi ? state.properties[drawerPoi.id] : undefined;
   const drawerTarget = drawerPoi ? game.resolvePoi(drawerOwned?.poi ?? drawerPoi) : null;
   const moveDistance = moveRequest ? distanceMeters(position, moveRequest.position) : 0;
   const moveFee = moveCost(moveDistance);
+  const marketBadge = state.offers.length + state.listings.filter((listing) => listing.leader === 'player').length;
+
   const requestMove = (target: LatLng, label?: string) => {
     if (isInServiceArea(target)) setMoveRequest({ position: target, label });
     else game.notify(`Chỉ có thể đặt trạm quản lý trong ${REGION_NAME}.`, 'error');
   };
-  const marketBadge = state.offers.length + state.listings.filter((listing) => listing.leader === 'player').length;
+  const openExchange = () => setModal('exchange');
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col bg-[#070B14]">
       <TopHud
+        profile={state.profile}
+        title={derived.title}
         player={state.player}
+        clock={state.clock}
         cashFlow={derived.cashFlow}
         netWorth={derived.netWorth}
         vaultCapacity={derived.vaultCapacity}
+        ownedCount={derived.ownedCount}
+        maxProperties={derived.maxProperties}
+        radius={derived.radius}
         onCollect={actions.collectVault}
+        onSpeed={actions.setSpeed}
+        onOpenProfile={() => setModal('profile')}
+        onOpenExchange={openExchange}
       />
 
       <main className="relative min-h-0 flex-1">
@@ -64,6 +95,8 @@ export default function App() {
               properties={state.properties}
               now={now}
               selectedId={drawerPoi?.id ?? null}
+              hoveredId={hoveredId}
+              tierFilter={tierFilter}
               loading={game.poiStatus.loading}
               note={game.poiStatus.note}
               onSelectPoi={setDrawerPoi}
@@ -78,13 +111,17 @@ export default function App() {
               center={position}
               properties={state.properties}
               now={now}
+              cpi={cpi}
               loading={game.poiStatus.loading}
               selectedId={drawerPoi?.id ?? null}
+              filter={tierFilter}
+              onFilter={setTierFilter}
+              onHover={setHoveredId}
               onSelect={setDrawerPoi}
             />
           </>
         ) : (
-          <div className="h-full overflow-y-auto pb-6">
+          <div className="h-full overflow-y-auto pb-28">
             {tab === 'portfolio' && (
               <PortfolioPanel
                 properties={state.properties}
@@ -92,6 +129,8 @@ export default function App() {
                 cashFlow={derived.cashFlow}
                 maxProperties={derived.maxProperties}
                 now={now}
+                speed={speed}
+                cpi={cpi}
                 onBuyMore={(owned) => setDrawerPoi(owned.poi)}
                 onSpeedUp={actions.speedUpPaperwork}
                 onUpgrade={actions.buyUpgrade}
@@ -106,20 +145,24 @@ export default function App() {
                 offers={state.offers}
                 player={state.player}
                 now={now}
+                speed={speed}
+                cpi={cpi}
                 onBid={actions.placeBid}
                 onAcceptOffer={actions.acceptOffer}
                 onRejectOffer={actions.rejectOffer}
               />
             )}
-            {tab === 'skills' && <SkillsPanel player={state.player} onUpgrade={actions.upgradeSkill} />}
+            {tab === 'skills' && (
+              <SkillsPanel player={state.player} usdRate={state.macro.usdRate} onUpgrade={actions.upgradeSkill} onOpenExchange={openExchange} />
+            )}
             {tab === 'finance' && (
               <FinancePanel
                 state={state}
                 cashFlow={derived.cashFlow}
                 netWorth={derived.netWorth}
-                now={now}
                 poiProvider={game.poiProvider}
                 poiNote={game.poiStatus.note}
+                onOpenExchange={openExchange}
                 onToggleSound={actions.setSound}
                 onExport={actions.exportSave}
                 onImport={actions.importSave}
@@ -141,6 +184,8 @@ export default function App() {
           distance={distanceMeters(position, drawerTarget)}
           slotsFull={derived.ownedCount >= derived.maxProperties}
           now={now}
+          speed={speed}
+          cpi={cpi}
           onBuy={(percent) => {
             actions.buyShares(drawerTarget, percent);
             setDrawerPoi(null);
@@ -150,11 +195,34 @@ export default function App() {
         />
       )}
 
+      {modal === 'profile' && (
+        <ProfileModal
+          profile={state.profile}
+          player={state.player}
+          stats={state.stats}
+          netWorth={derived.netWorth}
+          title={derived.title}
+          ownedCount={derived.ownedCount}
+          gameTime={now}
+          onUpdate={actions.updateProfile}
+          onClose={() => setModal(null)}
+        />
+      )}
+      {modal === 'exchange' && (
+        <ExchangeModal
+          macro={state.macro}
+          player={state.player}
+          onBuyUsd={actions.buyUsd}
+          onSellUsd={actions.sellUsd}
+          onClose={() => setModal(null)}
+        />
+      )}
+
       <Dialog
         open={moveRequest !== null}
         icon={<MapPinned className="text-emerald-400" />}
         title="Di chuyển trạm quản lý?"
-        confirmLabel={moveFee > 0 ? `Di chuyển · ${formatMoney(moveFee)}` : 'Di chuyển miễn phí'}
+        confirmLabel={moveFee > 0 ? `Di chuyển • ${formatVnd(moveFee, true)}` : 'Di chuyển miễn phí'}
         confirmDisabled={moveFee > state.player.cash}
         onCancel={() => setMoveRequest(null)}
         onConfirm={() => {
@@ -165,7 +233,7 @@ export default function App() {
         {moveRequest?.label && <p className="mb-2 line-clamp-2 font-semibold text-slate-100">{moveRequest.label}</p>}
         <p>
           Khoảng cách {formatDistance(moveDistance)}. Radar sẽ quét lại địa điểm thật tại vị trí mới.
-          {moveFee > 0 ? ` Phí di chuyển xa: ${formatMoney(moveFee)}.` : ' Trong bán kính 2 km – miễn phí.'}
+          {moveFee > 0 ? ` Phí di chuyển xa: ${formatVnd(moveFee, true)}.` : ' Trong bán kính 2 km – miễn phí.'}
         </p>
         {moveFee > state.player.cash && <p className="mt-2 text-rose-400">Không đủ tiền mặt.</p>}
       </Dialog>
@@ -180,19 +248,22 @@ export default function App() {
       >
         {game.offlineReport && (
           <div className="space-y-2">
-            <p>Bạn đã vắng mặt {formatDuration(game.offlineReport.seconds)} (tối đa tính 12 giờ).</p>
-            <div className="num space-y-1 rounded-xl bg-white/5 p-3 text-left">
+            <p>
+              Bạn đã vắng mặt {formatDuration(game.offlineReport.realSeconds)}. Lịch game đã chạy thêm {formatGameDuration(game.offlineReport.gameMs)} (tối
+              đa 12 giờ game).
+            </p>
+            <div className="num space-y-1 rounded-xl bg-white/5 p-3 text-left text-sm">
               <div className="flex justify-between">
                 <span>Tiền thuê</span>
-                <span className="text-emerald-400">+{formatMoney(game.offlineReport.rent)}</span>
+                <span className="text-emerald-400">+{formatVnd(game.offlineReport.rent, true)}</span>
               </div>
               <div className="flex justify-between">
                 <span>Bảo trì & thuế</span>
-                <span className="text-rose-400">-{formatMoney(game.offlineReport.maintenance)}</span>
+                <span className="text-rose-400">-{formatVnd(game.offlineReport.maintenance, true)}</span>
               </div>
-              <div className="flex justify-between border-t border-white/10 pt-1 font-bold">
+              <div className="flex justify-between border-t border-white/10 pt-1">
                 <span>Lợi nhuận ròng</span>
-                <span className="text-emerald-300">+{formatMoney(game.offlineReport.net)}</span>
+                <span className="text-emerald-300">+{formatVnd(game.offlineReport.net, true)}</span>
               </div>
             </div>
             <p className="text-xs text-slate-400">Đã cộng thẳng vào tiền mặt.</p>

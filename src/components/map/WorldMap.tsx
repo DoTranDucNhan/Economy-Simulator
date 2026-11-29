@@ -1,12 +1,14 @@
 import { Info, Loader2, LocateFixed, Map as MapIcon, Radar, RefreshCw, Satellite, Search } from 'lucide-react';
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { TIER_STYLES, type CategoryTier } from '../../config/balance';
+import { MapPinSvg } from '../icons/GameSvgs';
 import { REGION_NAME } from '../../config/region';
 import { MAP_TILES, geocodeAddress, mapConfig } from '../../services/mapService';
 import type { LatLng, MapStyle, OwnedProperty, PropertyPOI } from '../../types/game';
 import { formatDistance } from '../../utils/format';
 import { GooglePlacesBridge } from './GooglePlacesBridge';
 import { LeafletMap } from './LeafletMap';
-import { PIN_STYLES, buildPins, type MapPin } from './pins';
+import { MAX_PINS, PIN_STATUS_LABELS, TIER_PINS, buildPins, type MapPin, type TierFilter } from './pins';
 
 interface WorldMapProps {
   /** Có nạp Google Places (khi có API key và chưa lỗi). */
@@ -19,6 +21,8 @@ interface WorldMapProps {
   properties: Record<string, OwnedProperty>;
   now: number;
   selectedId: string | null;
+  hoveredId: string | null;
+  tierFilter: TierFilter;
   loading: boolean;
   note: string;
   onSelectPoi: (poi: PropertyPOI) => void;
@@ -30,13 +34,13 @@ interface WorldMapProps {
 }
 
 export function WorldMap(props: WorldMapProps) {
-  const { useGooglePlaces, mapStyle, center, radius, pois, properties, now, selectedId, loading, note } = props;
+  const { useGooglePlaces, mapStyle, center, radius, pois, properties, now, selectedId, hoveredId, tierFilter, loading, note } = props;
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState('');
   const [showLegend, setShowLegend] = useState(false);
 
-  const pins = useMemo(() => buildPins(pois, properties, now), [pois, properties, now]);
+  const pins = useMemo(() => buildPins(pois, properties, now, tierFilter, center), [pois, properties, now, tierFilter, center]);
   const onSelect = (pin: MapPin) => props.onSelectPoi(pin.poi);
 
   const onSearch = async (event: FormEvent) => {
@@ -63,6 +67,7 @@ export function WorldMap(props: WorldMapProps) {
         radius={radius}
         pins={pins}
         selectedId={selectedId}
+        hoveredId={hoveredId}
         mapStyle={mapStyle}
         onSelect={onSelect}
         onMapClick={(position) => props.onRequestMove(position)}
@@ -72,13 +77,13 @@ export function WorldMap(props: WorldMapProps) {
       )}
 
       <form onSubmit={onSearch} className="absolute left-3 right-16 top-3 z-[500] max-w-md lg:left-[25.5rem]">
-        <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-ink-900/90 px-3 py-2 shadow-lg backdrop-blur">
-          <Search size={16} className="text-slate-400" />
+        <div className="glass flex items-center gap-2 rounded-2xl px-3 py-2.5">
+          <Search size={16} className="text-slate-200" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Tìm địa chỉ trong TP.HCM để di chuyển..."
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-slate-500"
+            className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-300/70"
           />
           {searching && <Loader2 size={16} className="animate-spin text-emerald-400" />}
         </div>
@@ -101,22 +106,29 @@ export function WorldMap(props: WorldMapProps) {
       </div>
 
       {showLegend && (
-        <div className="absolute right-16 top-[9.75rem] z-[500] space-y-1.5 rounded-xl border border-white/10 bg-ink-900/95 p-3 text-xs shadow-lg">
-          {Object.values(PIN_STYLES).map((style) => (
-            <div key={style.label} className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full border border-white" style={{ background: style.color }} />
-              {style.label}
+        <div className="card absolute right-16 top-[9.75rem] z-[500] max-w-[16rem] space-y-1.5 p-3 text-xs">
+          <p className="label">Màu ghim theo phân hạng</p>
+          {([1, 2, 3, 4] as CategoryTier[]).map((tier) => (
+            <div key={tier} className="flex items-center gap-2">
+              <MapPinSvg tier={TIER_PINS[tier]} size={16} />
+              {tier} · {TIER_STYLES[tier].label}
             </div>
           ))}
+          <p className="label pt-1">Trạng thái</p>
+          <div className="flex items-center gap-2 text-slate-300">
+            <MapPinSvg tier="small" owned size={16} /> {PIN_STATUS_LABELS.owned}
+          </div>
+          <div className="text-slate-300">{PIN_STATUS_LABELS.pending}</div>
+          <div className="text-slate-300">{PIN_STATUS_LABELS.soldout}</div>
           <div className="flex items-center gap-2">
             <span className="h-0 w-3 border-t-2 border-dashed border-amber-400" />
             Ranh giới {REGION_NAME} (gần đúng)
           </div>
-          <p className="pt-1 text-[10px] text-slate-400">Số trên ghim = hạng địa điểm (1-4)</p>
+          <p className="pt-1 text-[10px] text-slate-400">Hiển thị tối đa {MAX_PINS} ghim nổi bật nhất theo bộ lọc.</p>
         </div>
       )}
 
-      <div className="absolute bottom-[14.25rem] left-3 z-[500] flex max-w-[85%] lg:bottom-3 lg:left-[25.5rem] lg:max-w-md items-center gap-2 rounded-full border border-white/10 bg-ink-900/90 px-3 py-1.5 text-[11px] text-slate-300 shadow backdrop-blur">
+      <div className="glass absolute bottom-[19.75rem] left-3 z-[500] flex max-w-[85%] items-center gap-2 rounded-full lg:bottom-24 lg:left-[25.5rem] lg:max-w-md px-3 py-1.5 text-[11px] text-slate-300 shadow backdrop-blur">
         {loading ? <Loader2 size={13} className="animate-spin text-emerald-400" /> : <Radar size={13} className="text-emerald-400" />}
         <span className="truncate">
           Radar {formatDistance(radius)} · {loading ? 'Đang quét...' : note || 'Sẵn sàng'}
@@ -133,7 +145,7 @@ function MapButton({ label, onClick, children }: { label: string; onClick: () =>
       title={label}
       aria-label={label}
       onClick={onClick}
-      className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-ink-900/90 text-slate-100 shadow-lg backdrop-blur transition hover:bg-ink-800 active:scale-95"
+      className="glass grid h-11 w-11 place-items-center rounded-xl text-slate-100 transition hover:bg-white/20 active:scale-95"
     >
       {children}
     </button>
